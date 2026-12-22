@@ -48,6 +48,8 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    unoptimized:
+      process.env.CLOUDFLARE_DEPLOY === "true" || process.env.WORKERS_CI === "1",
     remotePatterns: [
       {
         protocol: "https",

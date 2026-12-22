@@ -24,6 +24,7 @@ import { CommerceSessionModule } from "./modules/commerce/commerce-session.modul
 import { CouponsModule } from "./modules/coupons/coupons.module";
 import { CrmModule } from "./modules/crm/crm.module";
 import { HealthModule } from "./modules/health/health.module";
+import { InternalSweepsModule } from "./modules/internal-sweeps/internal-sweeps.module";
 import { InventoryModule } from "./modules/inventory/inventory.module";
 import { MarketingModule } from "./modules/marketing/marketing.module";
 import { MarketsModule } from "./modules/markets/markets.module";
@@ -88,6 +89,7 @@ import { WishlistModule } from "./modules/wishlist/wishlist.module";
     AuditModule,
     NotificationsModule,
     HealthModule,
+    InternalSweepsModule,
     AuthModule,
     UsersModule,
     RbacModule,

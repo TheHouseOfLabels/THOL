@@ -1,0 +1,90 @@
+# Free-Tier Single-API Render Blueprint for The House Of Labels
+# Designed to pair with:
+#   - Frontends (`website/` and `admin panel/`) on Cloudflare Workers (@opennextjs/cloudflare)
+#   - Database, Auth & Storage on Supabase
+#   - External 10-minute cron on https://cron-job.org/en/ calling:
+#       POST https://<your-render-api-url>/api/v1/internal/sweeps
+#       Header: x-cron-secret: <CRON_SWEEP_SECRET>
+#
+# This uses 1 Render Free Web Service (~744 hrs/mo, fits within 750 free workspace hrs/mo)
+# with REDIS_ENABLED=false and no separate worker or Redis container.
+# Note: Free instances have 512 MB RAM and sleep after 15 min idle without the cron ping.
+# For high-concurrency Instagram launch drops, upgrade to render.yaml / render.prod.yaml.
+
+services:
+  - type: web
+    name: thol-api
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./deploy/Dockerfile.api
+    dockerContext: .
+    healthCheckPath: /api/v1/healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: API_PREFIX
+        value: api/v1
+      - key: LOG_LEVEL
+        value: info
+      - key: DB_POOL_MAX
+        value: "8"
+      - key: DB_SSL_REJECT_UNAUTHORIZED
+        value: "true"
+      - key: TRUST_PROXY_HOPS
+        value: "1" # Set 2 if Cloudflare proxy sits in front of a custom API domain
+      - key: REDIS_ENABLED
+        value: "false"
+      - key: ALLOW_SANDBOX_PAYMENT_GATEWAY
+        value: "false" # Strictly false in production
+      - key: MFA_ENFORCEMENT_MODE
+        value: strict
+      - key: SUPABASE_JWT_AUDIENCE
+        value: authenticated
+      - key: CRON_SWEEP_SECRET
+        sync: false # Generate a random 32+ char secret and match it in cron-job.org x-cron-secret header
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: MEDIA_CDN_BASE_URL
+        sync: false
+      - key: MEDIA_UPLOAD_SIGNING_SECRET
+        sync: false
+      - key: GUEST_TOKEN_SIGNING_SECRET
+        sync: false
+      - key: PUBLIC_API_BASE_URL
+        sync: false
+      - key: STOREFRONT_PUBLIC_URL
+        sync: false
+      - key: STOREFRONT_REVALIDATE_URL
+        sync: false
+      - key: STOREFRONT_REVALIDATE_SECRET
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false # Comma-separated HTTPS origins of your Cloudflare Workers storefront + admin panel
+      - key: THROTTLE_TTL_SECONDS
+        value: "60"
+      - key: THROTTLE_LIMIT
+        value: "120"
+      - key: AUTH_THROTTLE_LIMIT
+        value: "20"
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        sync: false
+      - key: RESEND_SENDING_DOMAIN_VERIFIED
+        value: "false"
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      - key: RESEND_CAMPAIGN_TEST_ALLOWLIST
+        sync: false
+

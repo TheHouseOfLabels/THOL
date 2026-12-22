@@ -174,6 +174,8 @@ export const envSchema = z
       .min(60)
       .max(86_400)
       .default(1800),
+    // Optional secret for POST /api/v1/internal/sweeps (single-instance free-tier cron-job.org runner)
+    CRON_SWEEP_SECRET: z.string().trim().min(24).optional(),
   })
   .superRefine((data, ctx) => {
     const isDeployed =
@@ -264,7 +266,8 @@ export const envSchema = z
         containsPlaceholder(data.CASHFREE_WEBHOOK_SECRET) ||
         containsPlaceholder(data.RESEND_API_KEY) ||
         containsPlaceholder(data.RESEND_WEBHOOK_SECRET) ||
-        containsPlaceholder(data.STOREFRONT_REVALIDATE_SECRET)
+        containsPlaceholder(data.STOREFRONT_REVALIDATE_SECRET) ||
+        containsPlaceholder(data.CRON_SWEEP_SECRET)
       ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
