@@ -7,9 +7,7 @@ import { Eye, EyeOff, KeyRound, Lock, ShieldCheck } from "lucide-react";
 import {
   AdminApiError,
   clearStoredStaffToken,
-  fetchCurrentStaffActor,
   loginStaffBackend,
-  setStoredStaffToken,
 } from "@/lib/catalog-api";
 
 export function StaffLoginScreen({
@@ -17,11 +15,9 @@ export function StaffLoginScreen({
 }: {
   onAuthenticated: (actor: AuthenticatedActorDto) => void;
 }) {
-  const [useDirectJwt, setUseDirectJwt] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
-  const [jwtToken, setJwtToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,24 +26,11 @@ export function StaffLoginScreen({
     setError(null);
     setSubmitting(true);
     try {
-      if (useDirectJwt) {
-        if (!jwtToken.trim()) {
-          throw new Error("Paste a valid Supabase staff Bearer JWT.");
-        }
-        setStoredStaffToken(jwtToken.trim());
-        const resolved = await fetchCurrentStaffActor();
-        if (resolved.actorKind !== "staff" || !resolved.isStaffActive) {
-          clearStoredStaffToken();
-          throw new Error("This token does not belong to an active staff account.");
-        }
-        onAuthenticated(resolved);
-      } else {
-        if (!email.trim() || !password) {
-          throw new Error("Enter your staff email and password.");
-        }
-        const resolved = await loginStaffBackend(email.trim(), password);
-        onAuthenticated(resolved);
+      if (!email.trim() || !password) {
+        throw new Error("Enter your staff email and password.");
       }
+      const resolved = await loginStaffBackend(email.trim(), password);
+      onAuthenticated(resolved);
     } catch (err) {
       clearStoredStaffToken();
       setError(
@@ -140,38 +123,6 @@ export function StaffLoginScreen({
             </p>
           </div>
 
-          {/* Auth Mode Switch */}
-          <div className="mt-6 grid grid-cols-2 rounded-lg border border-hairline bg-subtle p-1 text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => {
-                setUseDirectJwt(false);
-                setError(null);
-              }}
-              className={`rounded-md py-1.5 transition ${
-                !useDirectJwt
-                  ? "bg-obsidian text-white shadow-xs"
-                  : "text-ink-secondary hover:text-ink"
-              }`}
-            >
-              Email &amp; Password
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setUseDirectJwt(true);
-                setError(null);
-              }}
-              className={`rounded-md py-1.5 transition ${
-                useDirectJwt
-                  ? "bg-obsidian text-white shadow-xs"
-                  : "text-ink-secondary hover:text-ink"
-              }`}
-            >
-              Direct Staff JWT
-            </button>
-          </div>
-
           {error && (
             <div
               role="alert"
@@ -182,79 +133,57 @@ export function StaffLoginScreen({
           )}
 
           <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
-            {!useDirectJwt ? (
-              <>
-                <div>
-                  <label
-                    htmlFor="staff-login-email"
-                    className="block text-xs font-semibold text-ink"
-                  >
-                    Staff Email
-                  </label>
-                  <input
-                    id="staff-login-email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@thehouseoflabels.shop"
-                    className="mt-1.5 h-10 w-full rounded-lg border border-hairline bg-subtle px-3 text-sm text-ink placeholder:text-ink-muted focus:border-obsidian focus:outline-none"
-                  />
-                </div>
+            <div>
+              <label
+                htmlFor="staff-login-email"
+                className="block text-xs font-semibold text-ink"
+              >
+                Staff Email
+              </label>
+              <input
+                id="staff-login-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@thehouseoflabels.shop"
+                className="mt-1.5 h-10 w-full rounded-lg border border-hairline bg-subtle px-3 text-sm text-ink placeholder:text-ink-muted focus:border-obsidian focus:outline-none"
+              />
+            </div>
 
-                <div>
-                  <label
-                    htmlFor="staff-login-password"
-                    className="block text-xs font-semibold text-ink"
-                  >
-                    Password
-                  </label>
-                  <div className="relative mt-1.5">
-                    <input
-                      id="staff-login-password"
-                      type={showPass ? "text" : "password"}
-                      required
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter your password"
-                      className="h-10 w-full rounded-lg border border-hairline bg-subtle px-3 pr-10 text-sm text-ink placeholder:text-ink-muted focus:border-obsidian focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPass((s) => !s)}
-                      aria-label={showPass ? "Hide password" : "Show password"}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-ink-muted hover:text-ink"
-                    >
-                      {showPass ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div>
-                <label
-                  htmlFor="staff-login-jwt"
-                  className="block text-xs font-semibold text-ink"
-                >
-                  Supabase Staff Bearer JWT (Staging / Local QA)
-                </label>
-                <textarea
-                  id="staff-login-jwt"
-                  rows={5}
+            <div>
+              <label
+                htmlFor="staff-login-password"
+                className="block text-xs font-semibold text-ink"
+              >
+                Password
+              </label>
+              <div className="relative mt-1.5">
+                <input
+                  id="staff-login-password"
+                  type={showPass ? "text" : "password"}
                   required
-                  value={jwtToken}
-                  onChange={(e) => setJwtToken(e.target.value)}
-                  placeholder="Paste verified staff access_token (must have active staff role)"
-                  className="mt-1.5 w-full rounded-lg border border-hairline bg-subtle p-3 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-obsidian focus:outline-none"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="h-10 w-full rounded-lg border border-hairline bg-subtle px-3 pr-10 text-sm text-ink placeholder:text-ink-muted focus:border-obsidian focus:outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((s) => !s)}
+                  aria-label={showPass ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-ink-muted hover:text-ink"
+                >
+                  {showPass ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
               </div>
-            )}
+            </div>
 
             <button
               type="submit"
