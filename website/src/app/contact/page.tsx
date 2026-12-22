@@ -1,0 +1,260 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { useStore } from "@/context/StoreContext";
+import { createStoreSupportConversationApi } from "@/lib/store-commerce-api";
+import { EditorialPageShell } from "@/components/layout/EditorialPageShell";
+import { BRAND_INFO } from "@/lib/tokens";
+
+export default function ContactPage() {
+  const { customerToken, profile } = useStore();
+  const [name, setName] = useState(profile.name || "");
+  const [email, setEmail] = useState(profile.email || "");
+  const [orderRef, setOrderRef] = useState("");
+  const [topic, setTopic] = useState("Styling & Custom Tailoring");
+  const [message, setMessage] = useState("");
+  const [sentCode, setSentCode] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const touchedRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (!touchedRef.current.has("name") && profile.name) {
+        setName((prev) => prev || profile.name);
+      }
+      if (!touchedRef.current.has("email") && profile.email) {
+        setEmail((prev) => prev || profile.email);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [profile.email, profile.name]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !email.trim() || !message.trim()) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const created = await createStoreSupportConversationApi(
+        {
+          customerName: name.trim(),
+          customerEmail: email.trim(),
+          subject: topic,
+          orderNumber: orderRef.trim() || undefined,
+          message: message.trim(),
+          channel: "concierge_email",
+        },
+        customerToken,
+      );
+      setSentCode(created.conversationCode);
+      setMessage("");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to submit support enquiry.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <EditorialPageShell
+      eyebrow="Client Concierge & Flagship"
+      title="Contact Us"
+      subtitle="Connect with our Amritsar atelier for bridal appointments, custom measurement guidance, or order enquiries."
+    >
+      <div className="grid gap-8 md:grid-cols-[0.9fr_1.1fr]">
+        {/* Store & Direct Channels */}
+        <div id="showroom" className="space-y-4">
+          <div className="rounded-2xl border border-hairline bg-surface p-6 space-y-4">
+            <h2 className="font-display text-2xl text-ink">Amritsar Flagship Showroom</h2>
+
+            <div className="flex items-start gap-3 text-sm">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+              <div>
+                <p className="font-semibold text-ink">Address</p>
+                <p className="text-xs text-ink-secondary">{BRAND_INFO.address}</p>
+                <div className="mt-1 flex flex-wrap gap-3">
+                  <a
+                    href={BRAND_INFO.mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block text-xs font-semibold text-gold underline underline-offset-4"
+                  >
+                    Open in Google Maps →
+                  </a>
+                  <a
+                    href={BRAND_INFO.googleBusinessUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block text-xs font-semibold text-ink underline underline-offset-4 hover:text-gold"
+                  >
+                    Google Ratings &amp; Reviews →
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 text-sm">
+              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+              <div>
+                <p className="font-semibold text-ink">Hours</p>
+                <p className="text-xs text-ink-secondary">{BRAND_INFO.hoursWeekday}</p>
+                <p className="text-xs text-ink-secondary">{BRAND_INFO.hoursSunday}</p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 text-sm">
+              <Phone className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+              <div>
+                <p className="font-semibold text-ink">Phone &amp; WhatsApp</p>
+                <a href={BRAND_INFO.phoneHref} className="text-xs text-ink-secondary hover:text-ink">
+                  {BRAND_INFO.phoneDisplay}
+                </a>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 text-sm">
+              <Mail className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+              <div>
+                <p className="font-semibold text-ink">Client Support Email</p>
+                <a href={`mailto:${BRAND_INFO.email}`} className="text-xs text-ink-secondary hover:text-ink">
+                  {BRAND_INFO.email}
+                </a>
+              </div>
+            </div>
+
+            <a
+              href={BRAND_INFO.whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Message on WhatsApp
+            </a>
+          </div>
+        </div>
+
+        {/* Concierge Message Form */}
+        <div className="rounded-2xl border border-hairline bg-surface p-6">
+          <h2 className="font-display text-2xl text-ink">Send an Enquiry</h2>
+          <p className="mt-1 text-xs text-ink-secondary">
+            Messages route directly to our Amritsar client concierge inbox; staff replies arrive via Email.
+          </p>
+
+          {error && (
+            <div role="alert" className="mt-4 rounded-xl bg-garnet/10 px-4 py-2.5 text-xs text-garnet">
+              {error}
+            </div>
+          )}
+
+          {sentCode ? (
+            <div className="mt-6 rounded-2xl border border-emerald/30 bg-emerald/10 p-6 text-center">
+              <CheckCircle2 className="mx-auto h-8 w-8 text-emerald" />
+              <p className="mt-2 font-display text-2xl text-ink">
+                Enquiry Logged ({sentCode})
+              </p>
+              <p className="mt-1 text-xs text-ink-secondary">
+                Thank you, {name}. Our concierge team will respond directly to <strong>{email}</strong>.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSentCode(null);
+                  setMessage("");
+                }}
+                className="mt-4 rounded-full bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-wider text-canvas"
+              >
+                Send Another Note
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
+              <div>
+                <label htmlFor="c-name" className="block text-xs font-semibold text-ink">Full Name *</label>
+                <input
+                  id="c-name"
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => {
+                    touchedRef.current.add("name");
+                    setName(e.target.value);
+                  }}
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="c-email" className="block text-xs font-semibold text-ink">Email *</label>
+                  <input
+                    id="c-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => {
+                      touchedRef.current.add("email");
+                      setEmail(e.target.value);
+                    }}
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="c-order" className="block text-xs font-semibold text-ink">Order Reference (Optional)</label>
+                  <input
+                    id="c-order"
+                    type="text"
+                    value={orderRef}
+                    onChange={(e) => setOrderRef(e.target.value)}
+                    placeholder="THOL-2026-..."
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm uppercase text-ink"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="c-topic" className="block text-xs font-semibold text-ink">Topic</label>
+                <select
+                  id="c-topic"
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                >
+                  <option>Styling &amp; Custom Tailoring</option>
+                  <option>Bridal Appointment (Amritsar / Virtual)</option>
+                  <option>Order Status &amp; Dispatch</option>
+                  <option>Return &amp; Exchange Assistance</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="c-msg" className="block text-xs font-semibold text-ink">Message *</label>
+                <textarea
+                  id="c-msg"
+                  rows={4}
+                  required
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-hairline bg-canvas p-3.5 text-sm text-ink"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-50"
+              >
+                {submitting ? "Sending Enquiry..." : "Submit Enquiry"}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    </EditorialPageShell>
+  );
+}
+

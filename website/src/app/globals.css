@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  --color-canvas: #FAF7F2;
+  --color-surface: #FFFFFF;
+  --color-champagne: #F2EBE1;
+  --color-sand: #E7DDD0;
+  --color-obsidian: #12100E;
+  --color-obsidian-soft: #1D1A17;
+  --color-ink: #161412;
+  --color-ink-secondary: #575049;
+  --color-ink-muted: #787067;
+  --color-gold: #B68B46;
+  --color-gold-light: #D8B77C;
+  --color-garnet: #7A2331;
+  --color-emerald: #1B4332;
+  --color-hairline: #E5DDD2;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    line-height: 1.55;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: #161412;
+    color: #FAF7F2;
+  }
+
+  :focus-visible {
+    outline: 2px solid #B68B46;
+    outline-offset: 2px;
+  }
+}
+
+/* Native <dialog> top-layer modal scroll containment (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(18, 16, 14, 0.56);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: thol-dialog-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}
+
+@keyframes thol-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Kinetic Atelier Marquee Ribbon */
+@keyframes thol-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes thol-marquee-reverse {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.thol-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .thol-marquee-track[data-paused="false"] {
+    animation: thol-marquee 38s linear infinite;
+  }
+  .thol-marquee-track-reverse[data-paused="false"] {
+    animation: thol-marquee-reverse 42s linear infinite;
+  }
+}
+
+.thol-marquee-track[data-paused="true"],
+.thol-marquee-track-reverse[data-paused="true"] {
+  animation-play-state: paused;
+}
+
+/* Tabular numbers for Amazon-grade price & summary scannability */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Scrollbar subtlety */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #D2C7B8 transparent;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+

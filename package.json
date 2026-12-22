@@ -1,0 +1,36 @@
+{
+  "name": "the-house-of-labels-monorepo",
+  "private": true,
+  "packageManager": "pnpm@10.13.1",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev:storefront": "pnpm --filter the-house-of-labels dev",
+    "dev:backoffice": "pnpm --filter the-house-of-labels-backoffice dev",
+    "dev:api": "pnpm --filter @thol/backend start:dev:api",
+    "dev:worker": "pnpm --filter @thol/backend start:dev:worker",
+    "build": "turbo run build",
+    "build:contracts": "pnpm --filter @thol/contracts build",
+    "build:backend": "pnpm --filter @thol/backend build",
+    "build:storefront": "pnpm --filter the-house-of-labels build",
+    "build:backoffice": "pnpm --filter the-house-of-labels-backoffice build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e:browser": "pnpm --filter @thol/backend exec tsx ../e2e/run-local-staging-e2e.ts",
+    "test:e2e:remote": "playwright test -c playwright.remote.config.ts",
+    "db:generate": "pnpm --filter @thol/backend db:generate",
+    "db:migrate": "pnpm --filter @thol/backend db:migrate",
+    "db:rollback": "pnpm --filter @thol/backend db:rollback",
+    "db:seed": "pnpm --filter @thol/backend db:seed",
+    "db:bootstrap-super-admin": "pnpm --filter @thol/backend db:bootstrap-super-admin",
+    "db:import-catalog": "pnpm --filter @thol/backend db:import-catalog"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "turbo": "^2.5.0",
+    "typescript": "^5.9.3"
+  }
+}

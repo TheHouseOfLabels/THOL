@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-canvas: #F6F6F3;
+  --color-surface: #FFFFFF;
+  --color-subtle: #FBFBF9;
+  --color-champagne: #F3EDE3;
+  --color-obsidian: #141311;
+  --color-ink: #161412;
+  --color-ink-secondary: #56514B;
+  --color-ink-muted: #7B756D;
+  --color-gold: #9A7234;
+  --color-gold-soft: #F7F1E4;
+  --color-garnet: #9F1239;
+  --color-emerald: #15803D;
+  --color-amber: #B45309;
+  --color-hairline: #E5E3DC;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    line-height: 1.5;
+    overflow-x: clip;
+  }
+
+  :focus-visible {
+    outline: 2px solid #9A7234;
+    outline-offset: 2px;
+  }
+}
+
+/* Native <dialog> modal backdrop and overscroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(20, 19, 17, 0.48);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: admin-dialog-in 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}
+
+@keyframes admin-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.admin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.admin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(22, 20, 18, 0.16);
+  border-radius: 9999px;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .thol-printable-invoice,
+  .thol-printable-invoice * {
+    visibility: visible !important;
+  }
+
+  .thol-printable-invoice {
+    position: fixed !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 24px !important;
+    background: #ffffff !important;
+    color: #161412 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .thol-printable-invoice .print\:hidden {
+    display: none !important;
+  }
+}
+

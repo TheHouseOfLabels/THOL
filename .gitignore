@@ -1,0 +1,41 @@
+# Dependencies & package manager caches
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+coverage/
+
+# Environment & secrets (NEVER commit real secrets)
+.env
+.env.local
+.env.development.local
+.env.staging.local
+.env.production.local
+.env.*.local
+!.env.example
+
+# Local temporary DB / runtime artifacts
+.pg-data/
+.pg-cache/
+.pg-test-data-*/
+.local-media-storage/
+backend/.local-media-storage.staging/
+e2e/perf-results.json
+e2e/playwright-results.json
+e2e/remote-playwright-results.json
+test-results/
+playwright-report/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# IDE / OS noise
+.DS_Store
+Thumbs.db
+

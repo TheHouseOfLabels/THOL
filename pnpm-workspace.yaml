@@ -1,0 +1,11 @@
+packages:
+  - "website"
+  - "admin panel"
+  - "packages/*"
+  - "backend"
+
+onlyBuiltDependencies:
+  - "@embedded-postgres/windows-x64"
+  - "esbuild"
+  - "sharp"
+

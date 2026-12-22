@@ -1,0 +1,84 @@
+# Production Render Blueprint overlay checklist for The House Of Labels.
+# Copy values into a dedicated Render Production Blueprint (separate Supabase Prod project & Redis).
+# Key differences from staging render.yaml:
+#   - NODE_ENV=production on thol-api and thol-worker (overrides Dockerfile ENV NODE_ENV=staging)
+#   - ALLOW_SANDBOX_PAYMENT_GATEWAY=false (strictly forbidden in production by env.schema.ts)
+#   - CASHFREE_API_ENV=production (only if Cashfree is selected)
+#   - RESEND_SENDING_DOMAIN_VERIFIED=true (only after DNS SPF/DKIM/DMARC verification)
+#   - STOREFRONT_REVALIDATE_URL=https://thehouseoflabels.shop/api/revalidate
+#   - DB_SSL_REJECT_UNAUTHORIZED=true (+ DB_SSL_CA_PEM if custom CA required)
+#   - TRUST_CLOUDFLARE_HEADERS=true ONLY when origin is locked to Cloudflare IPs/mTLS
+#   - First deploy: run `pnpm db:seed` then `pnpm db:bootstrap-super-admin` once with strong password,
+#     and immediately enroll TOTP MFA inside Admin Panel -> Staff & Permissions / Security.
+#   - Note: `preDeployCommand: node dist/database/migrate.js` runs forward SQL migrations automatically.
+#   - Observability: attach Render Log Stream / uptime monitor on /api/v1/healthz and /api/v1/readyz.
+services:
+  - type: keyvalue
+    name: thol-redis-prod
+    region: singapore
+    plan: starter
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+  - type: web
+    name: thol-api-prod
+    runtime: docker
+    region: singapore
+    plan: standard
+    dockerfilePath: ./deploy/Dockerfile.api
+    dockerContext: .
+    preDeployCommand: node dist/database/migrate.js
+    healthCheckPath: /api/v1/healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ALLOW_SANDBOX_PAYMENT_GATEWAY
+        value: "false"
+      - key: DB_SSL_REJECT_UNAUTHORIZED
+        value: "true"
+      - key: TRUST_CLOUDFLARE_HEADERS
+        value: "false"
+      - key: MFA_ENFORCEMENT_MODE
+        value: strict
+      - key: STOREFRONT_REVALIDATE_URL
+        value: https://thehouseoflabels.shop/api/revalidate
+      - key: REDIS_ENABLED
+        value: "true"
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: thol-redis-prod
+          property: connectionString
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: MEDIA_CDN_BASE_URL
+        sync: false
+      - key: MEDIA_UPLOAD_SIGNING_SECRET
+        sync: false
+      - key: GUEST_TOKEN_SIGNING_SECRET
+        sync: false
+      - key: STOREFRONT_PUBLIC_URL
+        value: https://thehouseoflabels.shop
+      - key: STOREFRONT_REVALIDATE_SECRET
+        sync: false
+      - key: PUBLIC_API_BASE_URL
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        sync: false
+      - key: RESEND_SENDING_DOMAIN_VERIFIED
+        value: "false"
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+

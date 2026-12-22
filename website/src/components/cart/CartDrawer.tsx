@@ -1,0 +1,500 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  Heart,
+  ShieldCheck,
+  ShoppingBag,
+  Tag,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useStore } from "@/context/StoreContext";
+import { formatMoney } from "@/lib/format";
+import { fetchStoreProducts } from "@/lib/store-catalog-api";
+import type { Product } from "@/types/store";
+import { CatalogImage } from "@/components/ui/CatalogImage";
+
+export function CartDrawer() {
+  const {
+    cart,
+    cartCount,
+    cartSubtotal,
+    cartCurrencyCode,
+    cartCurrencyMinorUnit,
+    cartLocale,
+    hasUnavailableCartItems,
+    cartLoading,
+    discountAmount,
+    cartTotal,
+    couponCode,
+    isCartOpen,
+    closeCart,
+    updateCartQuantity,
+    removeFromCart,
+    applyCoupon,
+    removeCoupon,
+    addToCart,
+    isWishlisted,
+    toggleWishlist,
+  } = useStore();
+  const formatCartMoney = (amount: number) =>
+    formatMoney(amount, cartCurrencyCode, cartCurrencyMinorUnit, cartLocale);
+
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [promoInput, setPromoInput] = useState("");
+  const [promoStatus, setPromoStatus] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+  const [catalogFeatured, setCatalogFeatured] = useState<Product[]>([]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (isCartOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isCartOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isCartOpen]);
+
+  useEffect(() => {
+    if (!isCartOpen || catalogFeatured.length > 0) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void fetchStoreProducts({ isFeatured: true, limit: 6 })
+        .then((res) => {
+          if (!cancelled) {
+            setCatalogFeatured(res.items);
+          }
+        })
+        .catch(() => undefined);
+    }, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isCartOpen, catalogFeatured.length]);
+
+  const inCartSlugs = new Set(cart.map((c) => c.slug));
+  const recommendations = catalogFeatured
+    .filter((p) => !inCartSlugs.has(p.slug) && p.inStock)
+    .slice(0, 3);
+
+  const handleApplyPromo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await applyCoupon(promoInput);
+    setPromoStatus({ ok: res.ok, text: res.message });
+    if (res.ok) setPromoInput("");
+  };
+
+  return (
+    <dialog
+      ref={dialogRef}
+      closedby="any"
+      onClose={closeCart}
+      aria-labelledby="cart-drawer-title"
+      className="ml-auto mr-0 my-0 h-[100dvh] max-h-none w-full max-w-[29rem] border-l border-hairline bg-canvas p-0 text-ink shadow-2xl"
+    >
+      <div className="flex h-full flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-hairline bg-surface px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <ShoppingBag className="h-4 w-4 text-gold" aria-hidden="true" />
+            <h2
+              id="cart-drawer-title"
+              className="font-display text-2xl font-medium"
+            >
+              Shopping Bag ({cartCount})
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={closeCart}
+            aria-label="Close shopping bag"
+            autoFocus
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-hairline text-ink hover:bg-champagne"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Complimentary Insured Dispatch Strip */}
+        <div className="flex items-center gap-2 border-b border-hairline bg-champagne/70 px-5 py-2.5 text-xs text-ink-secondary">
+          <ShieldCheck
+            className="h-4 w-4 shrink-0 text-emerald"
+            aria-hidden="true"
+          />
+          <span>
+            Every order ships insured with unique tracking from our Amritsar
+            atelier.
+          </span>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 thin-scroll">
+          {hasUnavailableCartItems && cart.length > 0 && (
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-garnet">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                One or more pieces in your bag are currently unavailable or
+                awaiting stock verification. Remove or adjust before checkout.
+              </span>
+            </div>
+          )}
+
+          {cart.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center py-10 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full border border-hairline bg-champagne">
+                <ShoppingBag className="h-7 w-7 text-ink-secondary" />
+              </div>
+              <p className="mt-4 font-display text-2xl text-ink">
+                Your shopping bag is empty
+              </p>
+              <p className="mt-1 max-w-xs text-sm text-ink-secondary">
+                Explore our handcrafted Raw Silk Sarees, Chanderi Anarkalis, and
+                Velvet Suit Sets.
+              </p>
+              <Link
+                href="/collections"
+                onClick={closeCart}
+                className="mt-6 inline-flex items-center gap-2 rounded-full bg-obsidian px-6 py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+              >
+                Explore Collections
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <ul className="divide-y divide-hairline">
+                {cart.map((item) => {
+                  const unavailable = item.purchasable === false;
+                  const matchingProd = catalogFeatured.find(
+                    (p) => p.slug === item.slug,
+                  );
+                  return (
+                    <li key={item.id} className="flex gap-3.5 py-3.5 first:pt-0">
+                      <Link
+                        href={`/products/${item.slug}`}
+                        onClick={closeCart}
+                        className="relative h-28 w-21 shrink-0 overflow-hidden rounded-lg border border-hairline bg-champagne"
+                      >
+                        <CatalogImage
+                          src={item.image}
+                          alt={item.name}
+                          fill
+                          sizes="84px"
+                          className="object-cover object-top"
+                        />
+                      </Link>
+
+                      <div className="flex min-w-0 flex-1 flex-col justify-between">
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <Link
+                              href={`/products/${item.slug}`}
+                              onClick={closeCart}
+                              className="line-clamp-2 font-display text-base leading-snug font-medium text-ink hover:text-gold"
+                            >
+                              {item.name}
+                            </Link>
+                            <button
+                              type="button"
+                              disabled={cartLoading}
+                              onClick={() => void removeFromCart(item.id)}
+                              aria-label={`Remove ${item.name} from bag`}
+                              className="rounded p-1 text-ink-muted hover:bg-champagne hover:text-garnet"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
+                            <span>Size: {item.size}</span>
+                            <span>·</span>
+                            <span className="inline-flex items-center gap-1">
+                              <span
+                                className="h-2.5 w-2.5 rounded-full border border-black/15"
+                                style={{ backgroundColor: item.colorHex }}
+                              />
+                              {item.color}
+                            </span>
+                          </div>
+
+                          {item.customMeasurements && (
+                            <p className="mt-1 text-[11px] text-gold">
+                              Tailoring note: {item.customMeasurements}
+                            </p>
+                          )}
+
+                          {unavailable && (
+                            <p className="mt-1 text-[11px] font-semibold text-garnet">
+                              {item.availabilityMessage ??
+                                "Currently unavailable"}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="mt-2.5 flex items-center justify-between">
+                          <div className="inline-flex items-center rounded-full border border-hairline bg-surface">
+                            <button
+                              type="button"
+                              disabled={cartLoading}
+                              onClick={() =>
+                                void updateCartQuantity(
+                                  item.id,
+                                  item.quantity - 1,
+                                )
+                              }
+                              aria-label={`Decrease quantity of ${item.name}`}
+                              className="px-2.5 py-1 text-xs font-semibold hover:text-gold disabled:opacity-45"
+                            >
+                              −
+                            </button>
+                            <span className="min-w-[1.5rem] text-center text-xs font-semibold tabular-nums">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={cartLoading || unavailable}
+                              onClick={() =>
+                                void updateCartQuantity(
+                                  item.id,
+                                  item.quantity + 1,
+                                )
+                              }
+                              aria-label={`Increase quantity of ${item.name}`}
+                              className="px-2.5 py-1 text-xs font-semibold hover:text-gold disabled:opacity-45"
+                            >
+                              +
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            {matchingProd && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (
+                                    !isWishlisted(
+                                      matchingProd.id,
+                                      matchingProd.backendId,
+                                    )
+                                  ) {
+                                    await toggleWishlist(matchingProd);
+                                  }
+                                  await removeFromCart(item.id);
+                                }}
+                                className="inline-flex items-center gap-1 text-[11px] text-ink-muted hover:text-ink"
+                              >
+                                <Heart className="h-3 w-3" />
+                                Save
+                              </button>
+                            )}
+                            <span className="text-sm font-semibold text-ink tabular-nums">
+                              {formatMoney(
+                                item.price * item.quantity,
+                                item.currencyCode,
+                                item.currencyMinorUnit,
+                                item.locale,
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {/* Promo Code Box */}
+              <div className="rounded-xl border border-hairline bg-surface p-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink">
+                    <Tag className="h-3.5 w-3.5 text-gold" />
+                    Promo Code
+                  </span>
+                </div>
+
+                {couponCode ? (
+                  <div className="mt-2 flex items-center justify-between rounded-lg bg-emerald/10 px-3 py-2 text-xs text-emerald">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <Check className="h-3.5 w-3.5" />
+                      Code <strong>{couponCode}</strong> applied (−
+                      {formatCartMoney(discountAmount)})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        removeCoupon();
+                        setPromoStatus(null);
+                      }}
+                      className="font-semibold underline underline-offset-2"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleApplyPromo} className="mt-2 flex gap-2">
+                    <label htmlFor="drawer-promo-input" className="sr-only">
+                      Promo code
+                    </label>
+                    <input
+                      id="drawer-promo-input"
+                      type="text"
+                      value={promoInput}
+                      onChange={(e) => setPromoInput(e.target.value)}
+                      placeholder="Enter promo code"
+                      className="flex-1 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs uppercase text-ink placeholder:normal-case placeholder:text-ink-muted"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-obsidian px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                    >
+                      Apply
+                    </button>
+                  </form>
+                )}
+
+                {promoStatus && !couponCode && (
+                  <p
+                    className={`mt-1.5 text-xs ${
+                      promoStatus.ok ? "text-emerald" : "text-garnet"
+                    }`}
+                  >
+                    {promoStatus.text}
+                  </p>
+                )}
+              </div>
+
+              {/* Cross-Sell Pairings */}
+              {recommendations.length > 0 && (
+                <div className="pt-2">
+                  <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                    Pairs Effortlessly With
+                  </p>
+                  <div className="space-y-2">
+                    {recommendations.map((rec) => (
+                      <div
+                        key={rec.id}
+                        className="flex items-center gap-3 rounded-xl border border-hairline bg-surface p-2"
+                      >
+                        <Link
+                          href={`/products/${rec.slug}`}
+                          onClick={closeCart}
+                          className="relative h-14 w-11 shrink-0 overflow-hidden rounded bg-champagne"
+                        >
+                          <CatalogImage
+                            src={rec.images[0]}
+                            alt={rec.name}
+                            fill
+                            sizes="44px"
+                            className="object-cover object-top"
+                          />
+                        </Link>
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            href={`/products/${rec.slug}`}
+                            onClick={closeCart}
+                            className="block truncate text-xs font-medium text-ink hover:text-gold"
+                          >
+                            {rec.name}
+                          </Link>
+                          <span className="text-xs font-semibold text-ink-secondary tabular-nums">
+                            {formatMoney(
+                              rec.price,
+                              rec.currency,
+                              rec.currencyMinorUnit,
+                              rec.locale,
+                            )}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void addToCart(
+                              rec,
+                              rec.variants?.find((v) => v.purchasable)?.size ??
+                                rec.sizes[0],
+                              1,
+                              undefined,
+                              false,
+                            )
+                          }
+                          className="rounded-full border border-hairline px-3 py-1 text-[11px] font-semibold text-ink hover:border-obsidian hover:bg-obsidian hover:text-canvas"
+                        >
+                          + Add
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Sticky Footer Summary */}
+        {cart.length > 0 && (
+          <div className="border-t border-hairline bg-surface p-5">
+            <div className="space-y-1.5 text-sm">
+              <div className="flex justify-between text-ink-secondary">
+                <span>Subtotal</span>
+                <span className="tabular-nums text-ink">
+                  {formatCartMoney(cartSubtotal)}
+                </span>
+              </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-emerald">
+                  <span>Discount ({couponCode})</span>
+                  <span className="tabular-nums">
+                    −{formatCartMoney(discountAmount)}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between text-ink-secondary">
+                <span>Shipping</span>
+                <span className="text-xs font-medium text-ink">
+                  Calculated at checkout
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-hairline pt-2 text-base font-semibold text-ink">
+                <span>Estimated Total</span>
+                <span className="tabular-nums">{formatCartMoney(cartTotal)}</span>
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <Link
+                href="/cart"
+                onClick={closeCart}
+                className="flex items-center justify-center rounded-full border border-obsidian px-4 py-3 text-xs font-semibold uppercase tracking-wider text-ink transition hover:bg-champagne"
+              >
+                View Bag
+              </Link>
+              {hasUnavailableCartItems ? (
+                <span className="flex cursor-not-allowed items-center justify-center gap-1.5 rounded-full bg-obsidian/40 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-canvas">
+                  Unavailable Items
+                </span>
+              ) : (
+                <Link
+                  href="/checkout"
+                  onClick={closeCart}
+                  className="flex items-center justify-center gap-1.5 rounded-full bg-obsidian px-4 py-3 text-xs font-semibold uppercase tracking-wider text-canvas transition hover:bg-gold"
+                >
+                  Checkout
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </dialog>
+  );
+}
