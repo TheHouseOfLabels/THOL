@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Logger,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
@@ -12,6 +13,8 @@ import { DatabaseService } from "../../database/database.service";
 @SkipThrottle()
 @Controller()
 export class HealthController {
+  private readonly logger = new Logger(HealthController.name);
+
   constructor(private readonly databaseService: DatabaseService) {}
 
   @Public()
@@ -36,7 +39,10 @@ export class HealthController {
         database: "up",
         timestamp: new Date().toISOString(),
       };
-    } catch {
+    } catch (err) {
+      this.logger.error(
+        `PostgreSQL readiness check failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
       throw new ServiceUnavailableException({
         code: "SERVICE_UNAVAILABLE",
         message: "PostgreSQL readiness check failed",

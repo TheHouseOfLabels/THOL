@@ -22,7 +22,7 @@ export class DatabaseService implements OnModuleDestroy {
       connectionString: databaseUrl,
       max: nodeEnv === "test" ? 5 : maxPool,
       idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
+      connectionTimeoutMillis: 10_000,
       ssl: resolvePgSslConfig(databaseUrl),
     });
 

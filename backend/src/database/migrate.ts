@@ -14,6 +14,7 @@ export function resolvePgSslConfig(
 ): { rejectUnauthorized: boolean; ca?: string } | undefined {
   const needsSsl =
     databaseUrl.includes("supabase.co") ||
+    databaseUrl.includes("supabase.com") ||
     databaseUrl.includes("sslmode=require") ||
     databaseUrl.includes("sslmode=verify-full") ||
     databaseUrl.includes("sslmode=verify-ca");
