@@ -61,6 +61,10 @@ services:
         sync: false
       - key: GUEST_TOKEN_SIGNING_SECRET
         sync: false
+      - key: SANDBOX_PAYMENT_SECRET
+        sync: false # Required random 32+ char secret (env.schema.ts rejects default thol-dev-* values in production)
+      - key: SANDBOX_WEBHOOK_SECRET
+        sync: false # Required random 32+ char secret (env.schema.ts rejects default thol-dev-* values in production)
       - key: PUBLIC_API_BASE_URL
         sync: false
       - key: STOREFRONT_PUBLIC_URL
