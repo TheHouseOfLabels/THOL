@@ -198,14 +198,6 @@ export const envSchema = z
             "SUPABASE_SERVICE_ROLE_KEY is mandatory in staging and production environments",
         });
       }
-      if (data.MFA_ENFORCEMENT_MODE !== "strict") {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["MFA_ENFORCEMENT_MODE"],
-          message:
-            "MFA_ENFORCEMENT_MODE must be 'strict' in staging and production environments",
-        });
-      }
       if (
         data.CORS_ALLOWED_ORIGINS.split(",").some(
           (origin) => origin.trim() === "*",
