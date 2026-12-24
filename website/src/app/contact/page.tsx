@@ -61,9 +61,9 @@ export default function ContactPage() {
 
   return (
     <EditorialPageShell
-      eyebrow="Client Concierge & Flagship"
+      eyebrow="Customer Support"
       title="Contact Us"
-      subtitle="Connect with our Amritsar atelier for bridal appointments, custom measurement guidance, or order enquiries."
+      subtitle="Reach our Amritsar store for styling help, custom tailoring measurements, or order enquiries."
     >
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         {/* Store & Direct Channels */}
@@ -130,7 +130,7 @@ export default function ContactPage() {
               href={BRAND_INFO.whatsappHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+              className="mt-2 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md bg-obsidian py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
             >
               <MessageCircle className="h-4 w-4" />
               Message on WhatsApp
@@ -166,7 +166,7 @@ export default function ContactPage() {
                   setSentCode(null);
                   setMessage("");
                 }}
-                className="mt-4 rounded-full bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-wider text-canvas"
+                className="mt-4 rounded-md bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas"
               >
                 Send Another Note
               </button>
@@ -246,9 +246,9 @@ export default function ContactPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-50"
+                className="min-h-[44px] w-full rounded-md bg-obsidian py-3 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft disabled:opacity-50"
               >
-                {submitting ? "Sending Enquiry..." : "Submit Enquiry"}
+                {submitting ? "Sending..." : "Submit Enquiry"}
               </button>
             </form>
           )}

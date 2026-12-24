@@ -38,14 +38,14 @@ export function MarketSwitcher({
   if (variant === "header") {
     if (activeMarkets.length <= 1) return null;
     return (
-      <label className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.12em] text-canvas/85">
+      <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-canvas/85">
         <Globe className="h-3 w-3 text-gold-light" aria-hidden="true" />
         <span className="sr-only">Select shipping country and currency</span>
         <select
           value={activeMarket.countryCode}
           onChange={(e) => selectMarket(e.target.value)}
           aria-label="Shipping country and currency"
-          className="cursor-pointer rounded-full border border-white/20 bg-obsidian-soft px-2.5 py-0.5 text-[11px] font-medium text-canvas focus:border-gold-light focus:outline-none"
+          className="cursor-pointer rounded-md border border-white/20 bg-obsidian-soft px-2 py-0.5 text-[11px] font-medium text-canvas focus:border-gold-light focus:outline-none"
         >
           {activeMarkets.map((m) => (
             <option
@@ -70,7 +70,7 @@ export function MarketSwitcher({
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label={`Change shipping country and currency. Current: ${activeMarket.countryName}, ${activeMarket.currencyCode}`}
-        className="inline-flex items-center gap-2.5 rounded-lg border border-white/20 bg-white/[0.04] px-3.5 py-2 text-xs text-canvas transition hover:border-gold-light/70 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-light"
+        className="inline-flex items-center gap-2.5 rounded-md border border-white/20 bg-white/[0.04] px-3.5 py-2 text-xs text-canvas transition hover:border-gold-light/70 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-light"
       >
         <Globe className="h-3.5 w-3.5 text-gold-light" aria-hidden="true" />
         <span className="flex items-center gap-1.5 font-medium">
@@ -93,10 +93,10 @@ export function MarketSwitcher({
         <div
           role="listbox"
           aria-label="Choose your country or region"
-          className="absolute bottom-full left-1/2 z-50 mb-2 w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-xl border border-white/15 bg-[#191816] text-canvas shadow-2xl sm:left-0 sm:translate-x-0"
+          className="absolute bottom-full left-1/2 z-50 mb-2 w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-lg border border-white/15 bg-[#191816] text-canvas shadow-2xl sm:left-0 sm:translate-x-0"
         >
           <div className="border-b border-white/10 px-3.5 py-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-light">
+            <p className="text-xs font-semibold text-gold-light">
               Select Country / Region
             </p>
             <p className="mt-0.5 text-[11px] text-canvas/55">

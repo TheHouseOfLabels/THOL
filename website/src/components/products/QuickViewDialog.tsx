@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Heart, Ruler, ShoppingBag, X, Zap } from "lucide-react";
+import { ArrowRight, Heart, Ruler, ShoppingBag, X } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { useMarket } from "@/context/MarketContext";
 import { formatMoney } from "@/lib/format";
@@ -31,7 +31,7 @@ export function QuickViewDialog() {
       closedby="any"
       onClose={closeQuickView}
       aria-labelledby="quick-view-title"
-      className="mt-auto mb-0 mx-0 max-h-[92dvh] w-full max-w-none overflow-hidden rounded-t-3xl border-t border-hairline bg-canvas p-0 text-ink shadow-2xl md:m-auto md:w-[min(94vw,58rem)] md:rounded-2xl md:border"
+      className="mt-auto mb-0 mx-0 max-h-[92dvh] w-full max-w-none overflow-hidden rounded-t-xl border-t border-hairline bg-canvas p-0 text-ink shadow-2xl md:m-auto md:w-[min(94vw,56rem)] md:rounded-lg md:border"
     >
       {quickViewProduct && (
         <DraggableBottomSheetBody
@@ -78,22 +78,32 @@ function QuickViewBody({
     availableInMarket &&
     (selectedVariantObj ? selectedVariantObj.purchasable : product.inStock);
 
+  const hasDiscount = Boolean(
+    product.compareAtPrice && product.compareAtPrice > product.price,
+  );
+  const discountPercent = hasDiscount
+    ? Math.round(
+        ((product.compareAtPrice! - product.price) / product.compareAtPrice!) *
+          100,
+      )
+    : 0;
+
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 flex-1 flex-col font-sans">
       <button
         type="button"
         onClick={closeQuickView}
         aria-label="Close quick view"
         autoFocus
-        className="absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-canvas/95 text-ink shadow-sm hover:bg-obsidian hover:text-canvas sm:right-4 sm:top-4 sm:h-9 sm:w-9"
+        className="absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-md border border-hairline bg-canvas/95 text-ink shadow-sm hover:bg-obsidian hover:text-canvas sm:right-4 sm:top-4"
       >
         <X className="h-4 w-4" />
       </button>
 
       <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[1fr_1.05fr]">
           {/* Left: Product Gallery */}
-          <div className="flex flex-col gap-3 bg-champagne/60 p-4 md:p-5">
-            <div className="relative aspect-[4/4.5] max-h-[48dvh] w-full overflow-hidden rounded-xl bg-champagne md:aspect-[3/4] md:max-h-none">
+          <div className="flex flex-col gap-2.5 bg-champagne/60 p-4 md:p-5">
+            <div className="relative aspect-[4/4.5] max-h-[46dvh] w-full overflow-hidden rounded-[4px] bg-champagne md:aspect-[3/4] md:max-h-none">
               <Image
                 src={product.images[selectedImage] || product.images[0]}
                 alt={product.name}
@@ -111,7 +121,7 @@ function QuickViewBody({
                     type="button"
                     onClick={() => setSelectedImage(idx)}
                     aria-label={`View image ${idx + 1}`}
-                    className={`relative aspect-[3/4] overflow-hidden rounded-lg border transition ${
+                    className={`relative aspect-[3/4] overflow-hidden rounded-[4px] border transition ${
                       idx === selectedImage
                         ? "border-obsidian ring-1 ring-obsidian"
                         : "border-hairline opacity-75 hover:opacity-100"
@@ -130,26 +140,40 @@ function QuickViewBody({
             )}
           </div>
 
-          {/* Right: Amazon-Speed Purchase Controls */}
-          <div className="flex flex-col justify-between p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] md:p-7">
+          {/* Right: Quick Purchase Controls */}
+          <div className="flex flex-col justify-between p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] md:p-6">
             <div className="space-y-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
+                <p className="text-xs font-semibold text-gold">
                   {product.fabric} · {product.craftsmanship}
                 </p>
                 <h2
                   id="quick-view-title"
-                  className="mt-1.5 pr-8 font-display text-2xl leading-tight font-medium text-ink md:text-3xl"
+                  className="mt-1 pr-8 font-sans text-xl leading-snug font-semibold text-ink md:text-2xl"
                 >
                   {product.name}
                 </h2>
-                <div className="mt-2 flex items-center gap-3 tabular-nums">
+                <div className="mt-2 flex flex-wrap items-baseline gap-2 tabular-nums">
                   {availableInMarket ? (
-                    <span className="text-xl font-semibold text-ink">
-                      {formatMoney(product.price, product.currency, product.currencyMinorUnit, product.locale)}
-                    </span>
+                    <>
+                      <span className="text-xl font-bold text-ink">
+                        {formatMoney(product.price, product.currency, product.currencyMinorUnit, product.locale)}
+                      </span>
+                      {hasDiscount && (
+                        <>
+                          <span className="text-xs text-ink-muted line-through">
+                            MRP {formatMoney(product.compareAtPrice!, product.currency, product.currencyMinorUnit, product.locale)}
+                          </span>
+                          {discountPercent > 0 && (
+                            <span className="text-xs font-bold text-emerald">
+                              ({discountPercent}% OFF)
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </>
                   ) : (
-                    <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                    <span className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
                       Not available for {activeMarket.countryName}
                     </span>
                   )}
@@ -162,8 +186,8 @@ function QuickViewBody({
 
               {/* Color Swatches */}
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
-                  Color: <span className="text-ink">{product.color}</span>
+                <p className="text-xs font-semibold text-ink-secondary">
+                  Colour: <span className="text-ink">{product.color}</span>
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {product.swatches.map((sw) => {
@@ -178,7 +202,7 @@ function QuickViewBody({
                             router.push(buildMarketPath(`/products/${sw.linkedSlug}`));
                           }
                         }}
-                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition ${
+                        className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs transition ${
                           isCurrent
                             ? "border-obsidian bg-obsidian text-canvas"
                             : "border-hairline bg-surface text-ink hover:border-ink"
@@ -198,7 +222,7 @@ function QuickViewBody({
               {/* Size Selector */}
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                  <span className="text-xs font-semibold text-ink-secondary">
                     Select Size
                   </span>
                   <button
@@ -207,7 +231,7 @@ function QuickViewBody({
                       closeQuickView();
                       openSizeGuide();
                     }}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-ink underline underline-offset-4 hover:text-gold"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-gold hover:underline"
                   >
                     <Ruler className="h-3 w-3" />
                     Size Guide
@@ -227,7 +251,7 @@ function QuickViewBody({
                         disabled={!availableInMarket}
                         onClick={() => setSelectedSize(sz)}
                         aria-pressed={selectedSize === sz}
-                        className={`min-h-[38px] rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition ${
+                        className={`min-h-[38px] rounded-md border px-3.5 py-1.5 text-xs font-semibold transition ${
                           selectedSize === sz
                             ? "border-obsidian bg-obsidian text-canvas"
                             : "border-hairline bg-surface text-ink hover:border-obsidian"
@@ -240,15 +264,15 @@ function QuickViewBody({
                 </div>
                 {!availableInMarket ? (
                   <p className="mt-2 text-xs font-medium text-amber-900">
-                    This piece is not currently offered for delivery to {activeMarket.countryName}.
+                    This item is not currently offered for delivery to {activeMarket.countryName}.
                   </p>
                 ) : !selectedPurchasable ? (
                   <p className="mt-2 text-xs font-medium text-garnet">
                     {selectedVariantObj?.availabilityStatus === "coming_soon"
-                      ? "Coming soon — atelier release notification pending."
+                      ? "Coming soon."
                       : selectedVariantObj?.availabilityStatus === "out_of_stock"
                         ? "Currently sold out in this size."
-                        : "Awaiting showroom stock verification before online purchase."}
+                        : "Currently unavailable for online purchase."}
                   </p>
                 ) : null}
 
@@ -266,15 +290,15 @@ function QuickViewBody({
                       value={customNote}
                       onChange={(e) => setCustomNote(e.target.value)}
                       placeholder="e.g. Bust 37, Waist 30, Length 52 in"
-                      className="mt-1 min-h-[44px] w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-base text-ink sm:text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-champagne px-3 py-2 text-base text-ink sm:text-sm"
                     />
                   </div>
                 )}
               </div>
 
               {/* Quantity & Actions */}
-              <div className="flex flex-wrap items-center gap-2.5 pt-1 sm:flex-nowrap sm:gap-3">
-                <div className="inline-flex items-center rounded-full border border-hairline bg-surface">
+              <div className="flex flex-wrap items-center gap-2.5 pt-1 sm:flex-nowrap">
+                <div className="inline-flex items-center rounded-md border border-hairline bg-surface">
                   <button
                     type="button"
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
@@ -310,7 +334,7 @@ function QuickViewBody({
                     );
                     if (ok) closeQuickView();
                   }}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-obsidian px-5 py-3 text-xs font-semibold uppercase tracking-wider text-canvas transition hover:bg-obsidian-soft disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-md bg-obsidian px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas transition hover:bg-obsidian-soft disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <ShoppingBag className="h-4 w-4" />
                   {selectedPurchasable ? "Add to Bag" : "Unavailable"}
@@ -321,7 +345,7 @@ function QuickViewBody({
                   onClick={() => void toggleWishlist(product)}
                   aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
                   aria-pressed={wishlisted}
-                  className={`flex h-11 w-11 items-center justify-center rounded-full border transition ${
+                  className={`flex h-[42px] w-[42px] items-center justify-center rounded-md border transition ${
                     wishlisted
                       ? "border-garnet bg-garnet text-canvas"
                       : "border-hairline bg-surface text-ink hover:border-obsidian"
@@ -348,10 +372,9 @@ function QuickViewBody({
                     router.push(buildMarketPath("/checkout"));
                   }
                 }}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-gold bg-champagne/70 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-ink transition hover:bg-gold hover:text-canvas disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex min-h-[42px] w-full items-center justify-center rounded-md border border-obsidian bg-surface px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-ink transition hover:bg-champagne disabled:cursor-not-allowed disabled:opacity-45"
               >
-                <Zap className="h-3.5 w-3.5" />
-                Buy Now — Express Checkout
+                Buy Now
               </button>
             </div>
 
@@ -360,9 +383,9 @@ function QuickViewBody({
               <Link
                 href={`/products/${product.slug}`}
                 onClick={closeQuickView}
-                className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-ink hover:text-gold"
+                className="inline-flex items-center gap-1 font-semibold text-ink hover:text-gold"
               >
-                Full Product Page
+                Full Details
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>

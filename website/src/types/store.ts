@@ -79,6 +79,8 @@ export interface Product {
   availabilityStatus?: PublicAvailabilityStatus;
   purchasable?: boolean;
   inStock: boolean;
+  ratingAvg?: number | null;
+  reviewCount?: number;
   isFeatured?: boolean;
   isNewArrival?: boolean;
   isBestSeller?: boolean;

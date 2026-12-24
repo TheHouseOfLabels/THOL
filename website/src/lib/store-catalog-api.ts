@@ -163,6 +163,8 @@ export function mapPublicProductToStoreProduct(dto: ProductPublicDto): Product {
     availabilityStatus: dto.availabilityStatus ?? "unavailable",
     purchasable: isPurchasable,
     inStock: isPurchasable,
+    ratingAvg: dto.ratingAvg ?? null,
+    reviewCount: dto.reviewCount ?? 0,
     isFeatured: dto.isFeatured,
     isNewArrival: dto.isNewArrival,
     isBestSeller: dto.isBestseller,
@@ -192,6 +194,8 @@ export async function fetchStoreProducts(
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
   if (query.category) params.set("category", query.category);
+  if (query.categories && query.categories.length > 0)
+    params.set("categories", query.categories.join(","));
   if (query.collection) params.set("collection", query.collection);
   if (query.country) params.set("country", query.country.toUpperCase());
   else if (typeof document !== "undefined") {
@@ -208,7 +212,11 @@ export async function fetchStoreProducts(
   if (query.inStockOnly !== undefined)
     params.set("inStockOnly", String(query.inStockOnly));
   if (query.color) params.set("color", query.color);
+  if (query.colors && query.colors.length > 0)
+    params.set("colors", query.colors.join(","));
   if (query.fabric) params.set("fabric", query.fabric);
+  if (query.fabrics && query.fabrics.length > 0)
+    params.set("fabrics", query.fabrics.join(","));
   if (query.minPricePaise !== undefined)
     params.set("minPricePaise", String(query.minPricePaise));
   if (query.maxPricePaise !== undefined)

@@ -100,7 +100,14 @@ export class CatalogProductsService {
       }
     };
 
-    if (query.category) {
+    const requestedCategorySlugs = Array.from(
+      new Set([
+        ...(query.category ? [query.category] : []),
+        ...(query.categories ?? []),
+      ]),
+    );
+
+    if (requestedCategorySlugs.length > 0) {
       const allCats = await this.dbService.db
         .select({
           id: categories.id,
@@ -110,15 +117,15 @@ export class CatalogProductsService {
         })
         .from(categories);
 
-      const targetCat = allCats.find(
+      const targetCats = allCats.filter(
         (c) =>
-          c.slug === query.category &&
+          requestedCategorySlugs.includes(c.slug) &&
           (!options.publicOnly || c.isVisible),
       );
-      if (!targetCat) return [];
+      if (targetCats.length === 0) return [];
 
-      // Collect target category + visible descendants
-      const validCatIds = new Set<string>([targetCat.id]);
+      // Collect target categories + visible descendants
+      const validCatIds = new Set<string>(targetCats.map((c) => c.id));
       let added = true;
       while (added) {
         added = false;
@@ -183,11 +190,23 @@ export class CatalogProductsService {
         ...(query.sizes ?? []),
       ]),
     );
+    const requestedColors = Array.from(
+      new Set([
+        ...(query.color?.trim() ? [query.color.trim()] : []),
+        ...(query.colors ?? []).map((c) => c.trim()).filter(Boolean),
+      ]),
+    );
+    const requestedFabrics = Array.from(
+      new Set([
+        ...(query.fabric?.trim() ? [query.fabric.trim()] : []),
+        ...(query.fabrics ?? []).map((f) => f.trim()).filter(Boolean),
+      ]),
+    );
 
     if (
       requestedSizes.length > 0 ||
-      query.color ||
-      query.fabric ||
+      requestedColors.length > 0 ||
+      requestedFabrics.length > 0 ||
       query.inStockOnly
     ) {
       const varConditions = [
@@ -197,14 +216,30 @@ export class CatalogProductsService {
       if (requestedSizes.length > 0) {
         varConditions.push(inArray(productVariants.size, requestedSizes));
       }
-      if (query.color?.trim()) {
+      if (requestedColors.length === 1) {
         varConditions.push(
-          ilike(productVariants.colourName, `%${query.color.trim()}%`),
+          ilike(productVariants.colourName, `%${requestedColors[0]}%`),
+        );
+      } else if (requestedColors.length > 1) {
+        varConditions.push(
+          or(
+            ...requestedColors.map((c) =>
+              ilike(productVariants.colourName, `%${c}%`),
+            ),
+          )!,
         );
       }
-      if (query.fabric?.trim()) {
+      if (requestedFabrics.length === 1) {
         varConditions.push(
-          ilike(productVariants.fabric, `%${query.fabric.trim()}%`),
+          ilike(productVariants.fabric, `%${requestedFabrics[0]}%`),
+        );
+      } else if (requestedFabrics.length > 1) {
+        varConditions.push(
+          or(
+            ...requestedFabrics.map((f) =>
+              ilike(productVariants.fabric, `%${f}%`),
+            ),
+          )!,
         );
       }
 
@@ -240,9 +275,9 @@ export class CatalogProductsService {
 
       // For fabric filter alone, also match product-level fabric attribute in SQL
       if (
-        query.fabric?.trim() &&
+        requestedFabrics.length > 0 &&
         requestedSizes.length === 0 &&
-        !query.color &&
+        requestedColors.length === 0 &&
         !query.inStockOnly
       ) {
         const prodMatched = await this.dbService.db
@@ -251,7 +286,13 @@ export class CatalogProductsService {
           .where(
             and(
               isNull(products.deletedAt),
-              ilike(products.fabric, `%${query.fabric.trim()}%`),
+              requestedFabrics.length === 1
+                ? ilike(products.fabric, `%${requestedFabrics[0]}%`)
+                : or(
+                    ...requestedFabrics.map((f) =>
+                      ilike(products.fabric, `%${f}%`),
+                    ),
+                  )!,
             ),
           );
         intersect([

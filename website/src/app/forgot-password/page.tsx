@@ -43,20 +43,20 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12 sm:py-20">
-      <div className="rounded-3xl border border-hairline bg-surface p-7 shadow-sm sm:p-9">
+    <div className="mx-auto max-w-md px-4 py-10 font-sans sm:py-16">
+      <div className="rounded-lg border border-hairline bg-surface p-6 shadow-xs sm:p-8">
         <div className="text-center">
           <BrandLogo variant="dark" size="sm" asLink={false} className="mx-auto" />
-          <h1 className="mt-4 font-display text-3xl font-normal text-ink">
+          <h1 className="mt-4 font-sans text-2xl font-semibold text-ink">
             {stage === "done" ? "Recovery Email Sent" : "Reset Password"}
           </h1>
           <p className="mt-1 text-xs text-ink-secondary">
-            Password recovery links are dispatched securely to your verified account email.
+            We&rsquo;ll email a password reset link to your registered address.
           </p>
         </div>
 
         {error && (
-          <div role="alert" className="mt-4 rounded-xl bg-garnet/10 px-4 py-2.5 text-xs text-garnet">
+          <div role="alert" className="mt-4 rounded-md bg-garnet/10 px-4 py-2.5 text-xs text-garnet">
             {error}
           </div>
         )}
@@ -75,15 +75,15 @@ export default function ForgotPasswordPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded-md border border-hairline bg-champagne px-3.5 text-base focus:border-obsidian focus:bg-canvas focus:outline-none sm:text-sm"
               />
             </div>
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-50"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-obsidian py-3 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft disabled:opacity-50"
             >
-              {submitting ? "Dispatching..." : "Send Recovery Link"}
+              {submitting ? "Sending..." : "Send Recovery Link"}
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </form>
@@ -92,11 +92,11 @@ export default function ForgotPasswordPage() {
             <CheckCircle2 className="mx-auto h-10 w-10 text-emerald" />
             <p className="text-sm text-ink-secondary">
               {notice ||
-                `If an account exists for ${email}, password recovery instructions have been dispatched to your email inbox.`}
+                `If an account exists for ${email}, password recovery instructions have been sent to your email.`}
             </p>
             <Link
               href="/login"
-              className="inline-block w-full rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md bg-obsidian py-3 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
             >
               Return to Sign In
             </Link>

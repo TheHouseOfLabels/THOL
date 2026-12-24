@@ -10,7 +10,7 @@ import { ProductCard } from "@/components/products/ProductCard";
 
 const QUICK_TABS = [
   { slug: "whats-new", label: "All New" },
-  { slug: "saree", label: "Raw Silk Sarees" },
+  { slug: "saree", label: "Sarees" },
   { slug: "anarkali", label: "Anarkali" },
   { slug: "kurta-set", label: "Kurta Sets" },
   { slug: "kaftaan", label: "Kaftans" },
@@ -65,19 +65,18 @@ export function NewArrivalsSection({
   }, [activeTab, activeMarket.countryCode, interacted]);
 
   return (
-    <section className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
-      <div className="flex flex-col justify-between gap-6 border-b border-hairline pb-6 lg:flex-row lg:items-end">
+    <section className="mx-auto max-w-[1440px] px-3 py-10 sm:px-6 lg:px-10 lg:py-14">
+      <div className="flex flex-col justify-between gap-4 border-b border-hairline pb-4 lg:flex-row lg:items-end">
         <div>
-          <p className="font-display text-2xl italic text-gold">Women&rsquo;s</p>
-          <h2 className="mt-0.5 font-display text-[clamp(2.1rem,8vw,3rem)] leading-[1.05] font-normal tracking-tight text-ink">
+          <h2 className="font-sans text-xl font-semibold tracking-tight text-ink sm:text-2xl">
             New Arrivals
           </h2>
-          <p className="mt-2.5 max-w-xl text-sm text-ink-secondary">
-            Fresh silhouettes from Rimple Bhandari — filter effortlessly right here or hover any garment to quick-add your size.
+          <p className="mt-1 text-sm text-ink-secondary">
+            Latest styles in stock — filter by category or tap any piece for quick sizes.
           </p>
         </div>
 
-        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 no-scrollbar lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:pb-0">
+        <div className="-mx-3 flex items-center gap-1.5 overflow-x-auto px-3 pb-1 no-scrollbar sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:pb-0">
           {QUICK_TABS.map((tab) => (
             <button
               key={tab.slug}
@@ -87,7 +86,7 @@ export function NewArrivalsSection({
                 setActiveTab(tab.slug);
               }}
               aria-pressed={activeTab === tab.slug}
-              className={`shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-medium tracking-wider uppercase transition min-h-[40px] ${
+              className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-md border px-3.5 py-1.5 text-xs font-semibold transition ${
                 activeTab === tab.slug
                   ? "border-obsidian bg-obsidian text-canvas"
                   : "border-hairline bg-surface text-ink-secondary hover:border-obsidian hover:text-ink"
@@ -100,36 +99,36 @@ export function NewArrivalsSection({
       </div>
 
       {errorMsg ? (
-        <div className="mt-8 rounded-xl border border-rose-200 bg-rose-50 p-6 text-center text-xs text-garnet">
+        <div className="mt-6 rounded-md border border-rose-200 bg-rose-50 p-5 text-center text-xs text-garnet">
           {errorMsg}
         </div>
       ) : loading ? (
-        <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-9 sm:gap-x-6 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div
               key={i}
-              className="aspect-[3/4] animate-pulse rounded-xl bg-champagne/70"
+              className="aspect-[3/4] animate-pulse rounded-[4px] bg-champagne"
             />
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="mt-8 rounded-xl border border-hairline bg-surface p-8 text-center text-sm text-ink-secondary">
-          No new arrival garments currently published in this category.
+        <div className="mt-6 rounded-md border border-hairline bg-champagne/40 p-8 text-center text-sm text-ink-secondary">
+          No new arrival items are currently published in this category.
         </div>
       ) : (
-        <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-9 sm:gap-x-6 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 lg:grid-cols-4">
           {items.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>
       )}
 
-      <div className="mt-10 flex justify-center">
+      <div className="mt-8 flex justify-center">
         <Link
           href={`/collections/${activeTab}`}
-          className="inline-flex items-center gap-2 rounded-full border border-obsidian bg-surface px-7 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-ink transition hover:bg-obsidian hover:text-canvas"
+          className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-obsidian bg-surface px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-ink transition hover:bg-obsidian hover:text-canvas"
         >
-          View All in {QUICK_TABS.find((t) => t.slug === activeTab)?.label}
+          View All {QUICK_TABS.find((t) => t.slug === activeTab)?.label}
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </div>

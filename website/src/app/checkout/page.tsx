@@ -33,6 +33,7 @@ import { useStore } from "@/context/StoreContext";
 import { useMarket } from "@/context/MarketContext";
 import { currencyToLocale } from "@/lib/format";
 import { CatalogImage } from "@/components/ui/CatalogImage";
+import { CheckoutStepper } from "@/components/cart/CheckoutStepper";
 import {
   fetchStoreOrderDetailApi,
   fetchStoreOrderInvoiceApi,
@@ -978,19 +979,20 @@ export default function CheckoutPage() {
     const awaitingOnline = order.paymentMethod !== "cod" && !isPaid;
 
     return (
-      <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
-        <div className="rounded-3xl border border-gold/30 bg-surface p-8 shadow-sm sm:p-10">
+      <div className="mx-auto max-w-3xl px-4 py-12 font-sans sm:px-6">
+        <CheckoutStepper activeStep="payment" />
+        <div className="rounded-lg border border-hairline bg-surface p-6 shadow-xs sm:p-9">
           <div className="flex items-center gap-3 text-emerald">
-            <CheckCircle2 className="h-8 w-8 shrink-0" />
+            <CheckCircle2 className="h-7 w-7 shrink-0" />
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em]">
+              <p className="text-xs font-semibold uppercase tracking-[0.08em]">
                 {awaitingOnline
                   ? "Order Reserved — Complete Payment"
                   : order.orderStatus === "cancelled"
                     ? "Order Cancelled / Refunded"
                     : "Order Confirmed"}
               </p>
-              <h1 className="font-display text-3xl font-normal text-ink sm:text-4xl">
+              <h1 className="font-sans text-2xl font-semibold text-ink sm:text-3xl">
                 Thank you, {order.customerName}
               </h1>
             </div>
@@ -1169,10 +1171,10 @@ export default function CheckoutPage() {
             ))}
           </div>
 
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-8 flex flex-wrap gap-2.5">
             <Link
               href={`/track-order?ref=${encodeURIComponent(order.orderNumber)}`}
-              className="inline-flex items-center gap-2 rounded-full bg-obsidian px-6 py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-obsidian px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
             >
               <Package className="h-4 w-4" />
               Track This Order
@@ -1180,14 +1182,14 @@ export default function CheckoutPage() {
             <button
               type="button"
               onClick={() => void handleOpenInvoice()}
-              className="inline-flex items-center gap-2 rounded-full border border-hairline px-5 py-3 text-xs font-semibold uppercase tracking-wider text-ink hover:border-obsidian"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-hairline px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-ink hover:border-obsidian"
             >
               <FileText className="h-4 w-4" />
               Tax Invoice
             </button>
             <Link
               href="/account"
-              className="inline-flex items-center gap-2 rounded-full border border-obsidian px-6 py-3 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-champagne"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-obsidian px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-ink hover:bg-champagne"
             >
               View Orders
             </Link>
@@ -1334,22 +1336,24 @@ export default function CheckoutPage() {
     : null;
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-5">
+    <div className="mx-auto max-w-[1440px] px-3 py-8 font-sans sm:px-6 lg:px-10 lg:py-10">
+      <CheckoutStepper activeStep="address" />
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
         <div>
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">
+          <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald">
             <Lock className="h-3.5 w-3.5" />
-            Distraction-Free Checkout
+            Secure Checkout
           </p>
-          <h1 className="mt-1 font-display text-3xl font-normal text-ink sm:text-4xl">
+          <h1 className="mt-1 font-sans text-2xl font-semibold text-ink sm:text-3xl">
             Complete Your Order
           </h1>
         </div>
         <Link
           href="/cart"
-          className="text-xs font-medium text-ink underline underline-offset-4 hover:text-gold"
+          className="text-xs font-semibold text-gold hover:underline"
         >
-          ← Return to Shopping Bag
+          ← Back to Bag
         </Link>
       </div>
 
@@ -1793,12 +1797,12 @@ export default function CheckoutPage() {
           </fieldset>
 
           {/* Stage 4: Payment Method */}
-          <fieldset className="min-w-0 w-full rounded-2xl border border-hairline bg-surface p-4 sm:p-6">
-            <legend className="max-w-full px-1 font-display text-xl font-medium text-ink sm:text-2xl">
+          <fieldset className="min-w-0 w-full rounded-lg border border-hairline bg-surface p-4 sm:p-6">
+            <legend className="max-w-full px-1 font-sans text-lg font-semibold text-ink sm:text-xl">
               4. Payment Method
             </legend>
             <p className="mt-1 text-xs text-ink-secondary">
-              Integrated with Razorpay / Cashfree adapter architecture and Cash on Delivery policy controls.
+              Choose your preferred online payment method or Cash on Delivery where eligible.
             </p>
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1913,7 +1917,7 @@ export default function CheckoutPage() {
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-display text-base font-medium text-ink">
+                  <p className="truncate font-sans text-sm font-medium text-ink">
                     {item.name}
                   </p>
                   <p className="text-xs text-ink-secondary">
@@ -2037,10 +2041,10 @@ export default function CheckoutPage() {
           <button
             type="submit"
             disabled={submitting || quoteLoading || Boolean(quoteError)}
-            className="w-full rounded-full bg-obsidian py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-canvas transition hover:bg-gold disabled:opacity-50"
+            className="min-h-[46px] w-full rounded-md bg-obsidian py-3 text-xs font-semibold uppercase tracking-[0.08em] text-canvas transition hover:bg-obsidian-soft disabled:opacity-50"
           >
             {submitting
-              ? "Securing Stock & Creating Order..."
+              ? "Creating Order..."
               : `Place Order · ${formatQuoteMinor(displaySummary.totalMinor)}`}
           </button>
 

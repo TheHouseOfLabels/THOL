@@ -22,11 +22,11 @@ export function EditorialPageShell({
         <span className="font-medium text-ink">{title}</span>
       </nav>
 
-      <header className="border-b border-hairline pb-8">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-gold">
+      <header className="border-b border-hairline pb-6">
+        <p className="text-xs font-medium text-gold">
           {eyebrow}
         </p>
-        <h1 className="mt-2 font-display text-[clamp(2rem,8vw,3rem)] leading-[1.1] font-normal text-ink">
+        <h1 className="mt-1.5 font-display text-[clamp(2rem,6vw,2.75rem)] leading-[1.12] font-normal text-ink">
           {title}
         </h1>
         {subtitle && (

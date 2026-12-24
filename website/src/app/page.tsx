@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { isSafeCtaUrl } from "@thol/contracts";
+import { CategoryStoryStrip } from "@/components/navigation/CategoryStoryStrip";
 import { RoyalHero } from "@/components/home/RoyalHero";
-import { AtelierRibbon } from "@/components/home/AtelierRibbon";
 import { NewArrivalsSection } from "@/components/home/NewArrivalsSection";
 import { ShopByCategory } from "@/components/home/ShopByCategory";
-import { CollectionsSpotlight } from "@/components/home/CollectionsSpotlight";
 import { FestiveWeddingEdit } from "@/components/home/FestiveWeddingEdit";
-import { ShowroomCampaign } from "@/components/home/ShowroomCampaign";
-import { CraftsmanshipAndTrending } from "@/components/home/CraftsmanshipAndTrending";
 import { StyleStoriesAndSocial } from "@/components/home/StyleStoriesAndSocial";
+import { ShowroomCampaign } from "@/components/home/ShowroomCampaign";
 import { buildMarketSeoAlternates } from "@/lib/seo";
 import {
   fetchStoreCategories,
@@ -53,15 +51,12 @@ export default async function HomePage({
   let newArrivals: Product[] = [];
   let velvetWeddingPicks: Product[] = [];
   let festivePicks: Product[] = [];
-  let trending: Product[] = [];
   let catalogError: string | null = null;
 
-  const [cmsHomepage] = await Promise.all([
-    fetchStoreCmsHomepage(previewToken),
-  ]);
+  const cmsHomepage = await fetchStoreCmsHomepage(previewToken);
 
   try {
-    const [cats, arrRes, wedRes, festRes, featRes] = await Promise.all([
+    const [cats, arrRes, wedRes, festRes] = await Promise.all([
       fetchStoreCategories(),
       fetchStoreProducts({
         isNewArrival: true,
@@ -79,32 +74,22 @@ export default async function HomePage({
         country: countryCode,
         limit: 4,
       }),
-      fetchStoreProducts({
-        isFeatured: true,
-        country: countryCode,
-        limit: 4,
-      }),
     ]);
     categories = cats;
     newArrivals = arrRes.items;
     velvetWeddingPicks = wedRes.items;
     festivePicks = festRes.items;
-    trending = featRes.items;
   } catch (err) {
     catalogError =
       err instanceof Error ? err.message : "Catalog API unavailable";
   }
 
-  const publishedBannerSections =
-    cmsHomepage?.sections.filter(
-      (s) =>
-        s.sectionType === "announcement_bar" ||
-        s.sectionType === "promotional_banner",
-    ) ?? [];
-  const topBanner = publishedBannerSections[0];
+  const promoBanner = cmsHomepage?.sections.find(
+    (s) => s.sectionType === "promotional_banner",
+  );
   const safeBannerCtaUrl =
-    topBanner?.ctaUrl && isSafeCtaUrl(topBanner.ctaUrl)
-      ? topBanner.ctaUrl.trim()
+    promoBanner?.ctaUrl && isSafeCtaUrl(promoBanner.ctaUrl)
+      ? promoBanner.ctaUrl.trim()
       : null;
   const cmsHeroSection =
     cmsHomepage?.sections.find((s) => s.sectionType === "hero") ?? null;
@@ -120,10 +105,10 @@ export default async function HomePage({
           {cmsHomepage.publishedVersion ?? 0} live).
         </div>
       )}
-      {topBanner && (
-        <div className="border-b border-hairline bg-obsidian px-4 py-2 text-center text-xs tracking-wide text-gold-light">
-          {topBanner.title}
-          {topBanner.ctaLabel && safeBannerCtaUrl && (
+      {promoBanner && (
+        <div className="border-b border-hairline bg-champagne px-4 py-2 text-center text-xs font-medium text-ink">
+          {promoBanner.title}
+          {promoBanner.ctaLabel && safeBannerCtaUrl && (
             <>
               {" · "}
               <a
@@ -133,36 +118,34 @@ export default async function HomePage({
                     ? "noopener noreferrer"
                     : undefined
                 }
-                className="underline hover:text-canvas"
+                className="font-semibold text-gold underline underline-offset-2 hover:text-ink"
               >
-                {topBanner.ctaLabel}
+                {promoBanner.ctaLabel}
               </a>
             </>
           )}
         </div>
       )}
+      <CategoryStoryStrip categories={categories} />
       <RoyalHero cmsHero={cmsHeroSection} />
-      <AtelierRibbon />
       {catalogError && (
         <div
           role="status"
           className="mx-auto mt-4 max-w-[1440px] px-4 sm:px-6 lg:px-10"
         >
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
-            Our online catalogue is momentarily refreshing. Please reload in a moment or message our Amritsar atelier concierge for assistance.
+          <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+            Our online catalog is momentarily refreshing. Please reload in a moment or message our support team for assistance.
           </div>
         </div>
       )}
       <NewArrivalsSection initialProducts={newArrivals} />
-      <ShopByCategory categories={categories} />
-      <CollectionsSpotlight />
+      <ShopByCategory categories={categories} countryCode={countryCode} />
       <FestiveWeddingEdit
         velvetWeddingPicks={velvetWeddingPicks}
         festivePicks={festivePicks}
       />
-      <ShowroomCampaign />
-      <CraftsmanshipAndTrending trending={trending} />
       <StyleStoriesAndSocial />
+      <ShowroomCampaign />
     </>
   );
 }

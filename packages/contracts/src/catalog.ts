@@ -313,6 +313,14 @@ export type BulkProductStatusInput = z.infer<typeof bulkProductStatusSchema>;
 export const productListQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   category: z.string().trim().max(120).optional(),
+  categories: z
+    .union([z.string(), z.array(z.string())])
+    .transform((val) => {
+      const list = Array.isArray(val) ? val : val.split(",");
+      return list.map((s) => s.trim()).filter(Boolean);
+    })
+    .pipe(z.array(z.string().max(120)).max(20))
+    .optional(),
   collection: z.string().trim().max(120).optional(),
   country: z
     .string()
@@ -338,7 +346,23 @@ export const productListQuerySchema = z.object({
     .transform((v) => v === true || v === "true")
     .optional(),
   color: z.string().trim().max(80).optional(),
+  colors: z
+    .union([z.string(), z.array(z.string())])
+    .transform((val) => {
+      const list = Array.isArray(val) ? val : val.split(",");
+      return list.map((s) => s.trim()).filter(Boolean);
+    })
+    .pipe(z.array(z.string().max(80)).max(12))
+    .optional(),
   fabric: z.string().trim().max(120).optional(),
+  fabrics: z
+    .union([z.string(), z.array(z.string())])
+    .transform((val) => {
+      const list = Array.isArray(val) ? val : val.split(",");
+      return list.map((s) => s.trim()).filter(Boolean);
+    })
+    .pipe(z.array(z.string().max(120)).max(12))
+    .optional(),
   minPricePaise: z.coerce.number().int().min(0).max(PG_INT_MAX).optional(),
   maxPricePaise: z.coerce.number().int().min(0).max(PG_INT_MAX).optional(),
   isFeatured: z
@@ -462,6 +486,8 @@ export interface ProductVariantDto {
   displayOrder: number;
   availabilityStatus?: PublicAvailabilityStatus;
   purchasable?: boolean;
+  ratingAvg?: number | null;
+  reviewCount?: number;
 }
 
 export interface ProductSwatchSiblingDto {
@@ -526,6 +552,8 @@ export interface ProductPublicDto {
   media: ProductMediaDto[];
   availabilityStatus?: PublicAvailabilityStatus;
   purchasable?: boolean;
+  ratingAvg?: number | null;
+  reviewCount?: number;
 }
 
 /**

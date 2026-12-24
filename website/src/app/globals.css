@@ -4,20 +4,21 @@
   --font-display: var(--font-cormorant), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
 
-  --color-canvas: #FAF7F2;
+  --color-canvas: #FFFFFF;
   --color-surface: #FFFFFF;
-  --color-champagne: #F2EBE1;
-  --color-sand: #E7DDD0;
-  --color-obsidian: #12100E;
-  --color-obsidian-soft: #1D1A17;
-  --color-ink: #161412;
-  --color-ink-secondary: #575049;
-  --color-ink-muted: #787067;
-  --color-gold: #B68B46;
+  --color-champagne: #F6F4F0;
+  --color-sand: #E8E3DC;
+  --color-obsidian: #141210;
+  --color-obsidian-soft: #221F1C;
+  --color-ink: #141210;
+  --color-ink-secondary: #504941;
+  --color-ink-muted: #665E55;
+  --color-gold: #7A561E;
+  --color-gold-accent: #B68B46;
   --color-gold-light: #D8B77C;
-  --color-garnet: #7A2331;
-  --color-emerald: #1B4332;
-  --color-hairline: #E5DDD2;
+  --color-garnet: #8E2334;
+  --color-emerald: #1B5E3A;
+  --color-hairline: #E6E2DC;
 }
 
 @layer base {
@@ -66,12 +67,12 @@
   }
 
   ::selection {
-    background-color: #161412;
-    color: #FAF7F2;
+    background-color: #141210;
+    color: #FFFFFF;
   }
 
   :focus-visible {
-    outline: 2px solid #B68B46;
+    outline: 2px solid #7A561E;
     outline-offset: 2px;
   }
 }

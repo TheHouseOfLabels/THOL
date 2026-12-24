@@ -130,20 +130,20 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12 sm:py-20">
-      <div className="rounded-3xl border border-hairline bg-surface p-7 shadow-sm sm:p-9">
+    <div className="mx-auto max-w-md px-4 py-10 font-sans sm:py-16">
+      <div className="rounded-lg border border-hairline bg-surface p-6 shadow-xs sm:p-8">
         <div className="text-center">
           <BrandLogo variant="dark" size="sm" asLink={false} className="mx-auto" />
-          <h1 className="mt-4 font-display text-3xl font-normal text-ink">
-            {step === "done" ? "Welcome to The House" : "Create Your Account"}
+          <h1 className="mt-4 font-sans text-2xl font-semibold text-ink">
+            {step === "done" ? "Welcome!" : "Create Account"}
           </h1>
           <p className="mt-1 text-xs text-ink-secondary">
-            Save addresses, manage wishlist &amp; track couture orders.
+            Save addresses, manage your wishlist, and track orders.
           </p>
         </div>
 
         {error && (
-          <div role="alert" className="mt-4 rounded-xl bg-garnet/10 px-4 py-2.5 text-xs text-garnet">
+          <div role="alert" className="mt-4 rounded-md bg-garnet/10 px-4 py-2.5 text-xs text-garnet">
             {error}
           </div>
         )}
@@ -259,7 +259,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-55"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-obsidian py-3 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft disabled:opacity-55"
             >
               {submitting ? "Creating Account..." : "Create Account"}
               <ArrowRight className="h-3.5 w-3.5" />
@@ -281,7 +281,7 @@ export default function RegisterPage() {
             <div className="flex flex-col gap-2.5 pt-2">
               <Link
                 href="/login"
-                className="flex min-h-[44px] items-center justify-center rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                className="flex min-h-[44px] items-center justify-center rounded-md bg-obsidian py-3 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
               >
                 Continue to Sign In
               </Link>
@@ -290,7 +290,7 @@ export default function RegisterPage() {
                   type="button"
                   disabled={resending || resendCooldown > 0}
                   onClick={() => void handleResendVerification()}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-hairline bg-surface py-3 text-xs font-semibold uppercase tracking-wider text-ink hover:border-obsidian disabled:opacity-50"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-hairline bg-surface py-3 text-xs font-semibold uppercase tracking-[0.06em] text-ink hover:border-obsidian disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${resending ? "animate-spin" : ""}`} />
                   {resending
@@ -302,9 +302,9 @@ export default function RegisterPage() {
               )}
               <Link
                 href="/collections"
-                className="flex min-h-[44px] items-center justify-center rounded-full border border-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-champagne"
+                className="flex min-h-[44px] items-center justify-center rounded-md border border-obsidian py-3 text-xs font-semibold uppercase tracking-[0.06em] text-ink hover:bg-champagne"
               >
-                Explore Couture
+                Shop Collections
               </Link>
             </div>
           </div>

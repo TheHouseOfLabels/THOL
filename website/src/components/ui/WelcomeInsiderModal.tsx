@@ -69,7 +69,7 @@ export function WelcomeInsiderModal() {
       if (!isLoggedIn && !customerToken && !isSuppressedRoute && !hasInsiderCookie()) {
         setOpen(true);
       }
-    }, 900);
+    }, 20_000);
     return () => window.clearTimeout(timer);
   }, [isLoggedIn, customerToken, isSuppressedRoute]);
 
@@ -160,16 +160,16 @@ export function WelcomeInsiderModal() {
         }
       }}
       aria-labelledby="welcome-insider-title"
-      className="m-auto max-h-[90dvh] w-[min(94vw,52rem)] overflow-y-auto overscroll-contain rounded-2xl border border-hairline/40 bg-transparent p-0 text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-[2px]"
+      className="m-auto max-h-[90dvh] w-[min(94vw,50rem)] overflow-y-auto overscroll-contain rounded-lg border border-hairline bg-transparent p-0 text-ink shadow-xl backdrop:bg-black/55 backdrop:backdrop-blur-[2px]"
     >
-      <div className="relative grid overflow-hidden rounded-2xl bg-surface md:grid-cols-2">
-        {/* Top-right floating circular X close button */}
+      <div className="relative grid overflow-hidden rounded-lg bg-surface md:grid-cols-2">
+        {/* Top-right X close button */}
         <button
           type="button"
           onClick={handleClose}
           aria-label="Close welcome offer"
           autoFocus
-          className="absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-surface/95 text-ink shadow-md transition hover:bg-champagne"
+          className="absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-md border border-hairline bg-surface/95 text-ink shadow-sm transition hover:bg-champagne"
         >
           <X className="h-4 w-4" strokeWidth={2.2} />
         </button>
@@ -195,29 +195,29 @@ export function WelcomeInsiderModal() {
           <div className="relative z-10 my-4 space-y-1.5 sm:my-6 sm:space-y-2.5">
             {hasPromo ? (
               <>
-                <p className="font-display text-xl font-normal tracking-[0.08em] text-canvas uppercase sm:text-[1.75rem]">
-                  Special Offer
+                <p className="text-xs font-semibold tracking-[0.1em] text-gold-light uppercase">
+                  First Order Offer
                 </p>
-                <p className="font-display text-3xl leading-[1.06] font-normal tracking-[0.06em] text-gold-light uppercase sm:text-[2.35rem]">
+                <p className="font-display text-3xl leading-[1.06] font-normal text-canvas sm:text-[2.25rem]">
                   Welcome Sale
                 </p>
-                <p className="pt-1 font-display text-2xl font-normal tracking-[0.05em] text-canvas sm:text-[1.7rem]">
-                  UPTO {BRAND_INFO.promoDiscountPercent}% OFF
+                <p className="pt-1 font-sans text-2xl font-bold tracking-tight text-canvas sm:text-[1.75rem]">
+                  Up to {BRAND_INFO.promoDiscountPercent}% Off
                 </p>
-                <p className="text-[11px] font-medium tracking-[0.2em] text-canvas/85 uppercase">
-                  On Your First Order
+                <p className="text-xs font-medium text-canvas/85">
+                  On eligible styles in your first order
                 </p>
               </>
             ) : (
               <>
-                <p className="text-[11px] font-semibold tracking-[0.22em] text-gold-light uppercase">
-                  Amritsar Atelier
+                <p className="text-xs font-semibold tracking-[0.1em] text-gold-light uppercase">
+                  Amritsar Flagship
                 </p>
-                <p className="font-display text-3xl leading-[1.08] font-normal tracking-[0.04em] text-canvas sm:text-[2.25rem]">
-                  Private Drops &amp; Bridal Previews
+                <p className="font-display text-3xl leading-[1.08] font-normal text-canvas sm:text-[2.2rem]">
+                  New Arrivals &amp; Previews
                 </p>
                 <p className="text-xs leading-relaxed text-canvas/85">
-                  Early invitations to seasonal launches by {BRAND_INFO.designer}.
+                  Get early updates on seasonal collections by {BRAND_INFO.designer}.
                 </p>
               </>
             )}
@@ -228,9 +228,9 @@ export function WelcomeInsiderModal() {
               type="button"
               onClick={handleCopyCode}
               aria-label={`Copy promo code ${BRAND_INFO.promoCode}`}
-              className="relative z-10 inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#E5C58A]/70 bg-gradient-to-r from-[#A67C3E] via-[#C9A25B] to-[#9A7135] px-5 py-2 text-xs font-semibold tracking-[0.14em] text-canvas uppercase shadow-lg transition hover:brightness-110"
+              className="relative z-10 inline-flex min-h-[40px] items-center gap-2 rounded-md border border-gold-light/60 bg-gold-accent px-5 py-2 text-xs font-semibold tracking-[0.06em] text-canvas uppercase shadow-sm transition hover:brightness-110"
             >
-              <span>Use Code : {BRAND_INFO.promoCode}</span>
+              <span>Use Code: {BRAND_INFO.promoCode}</span>
               {copiedCode ? (
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
@@ -238,8 +238,8 @@ export function WelcomeInsiderModal() {
               )}
             </button>
           ) : (
-            <p className="relative z-10 text-[11px] tracking-[0.2em] text-gold-light/90 uppercase">
-              &ldquo;{BRAND_INFO.tagline}&rdquo;
+            <p className="relative z-10 text-xs text-canvas/80">
+              {BRAND_INFO.tagline}
             </p>
           )}
         </div>
@@ -270,9 +270,9 @@ export function WelcomeInsiderModal() {
               <button
                 type="button"
                 onClick={handleClose}
-                className="mt-2 inline-flex min-h-[44px] items-center justify-center rounded-full bg-obsidian px-6 py-2.5 text-xs font-semibold tracking-wider text-canvas uppercase transition hover:bg-gold"
+                className="mt-2 inline-flex min-h-[42px] items-center justify-center rounded-md bg-obsidian px-6 py-2.5 text-xs font-semibold tracking-[0.05em] text-canvas uppercase transition hover:bg-obsidian-soft"
               >
-                Start Exploring
+                Continue Shopping
               </button>
             </div>
           ) : (
@@ -280,13 +280,12 @@ export function WelcomeInsiderModal() {
               <div>
                 <h2
                   id="welcome-insider-title"
-                  className="font-display text-[1.85rem] leading-[1.12] font-normal text-ink sm:text-[2.1rem]"
+                  className="font-sans text-xl leading-snug font-semibold text-ink sm:text-2xl"
                 >
-                  Join the Label Insider
+                  Get new launch updates
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
-                  Subscribe now to stay updated with our latest launches and
-                  exclusive invitations.
+                <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+                  Hear first about festive launches, restocks, and showroom events.
                 </p>
               </div>
 
@@ -302,8 +301,8 @@ export function WelcomeInsiderModal() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Enter your email..."
-                    className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-obsidian focus:outline-none sm:text-sm"
+                    placeholder="Enter your email address"
+                    className="h-11 w-full rounded-md border border-hairline bg-champagne px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-obsidian focus:bg-canvas focus:outline-none sm:text-sm"
                   />
                 </div>
 
@@ -318,15 +317,15 @@ export function WelcomeInsiderModal() {
                     autoComplete="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Contact number (optional)"
-                    className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-obsidian focus:outline-none sm:text-sm"
+                    placeholder="Phone number (optional)"
+                    className="h-11 w-full rounded-md border border-hairline bg-champagne px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-obsidian focus:bg-canvas focus:outline-none sm:text-sm"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="h-11 w-full rounded-full bg-obsidian px-6 text-xs font-semibold uppercase tracking-[0.14em] text-canvas transition hover:bg-obsidian-soft disabled:opacity-60"
+                  className="h-11 w-full rounded-md bg-obsidian px-6 text-xs font-semibold uppercase tracking-[0.08em] text-canvas transition hover:bg-obsidian-soft disabled:opacity-60"
                 >
                   {submitting ? "Subscribing..." : "Subscribe"}
                 </button>

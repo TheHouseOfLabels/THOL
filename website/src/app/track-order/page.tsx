@@ -110,22 +110,19 @@ function TrackOrderContent() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:py-16">
-      <div className="text-center">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">
-          Insured Dispatch Tracking
-        </p>
-        <h1 className="mt-1.5 font-display text-4xl font-normal text-ink sm:text-5xl">
+      <div className="text-center font-sans">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
           Track Your Order
         </h1>
-        <p className="mx-auto mt-2 max-w-lg text-sm text-ink-secondary">
-          Enter your order reference number (and checkout email if tracking from another device) to view courier tracking details and dispatch history.
+        <p className="mx-auto mt-1.5 max-w-lg text-sm text-ink-secondary">
+          Enter your order reference number (and checkout email if signed out) to view courier tracking details.
         </p>
       </div>
 
       <search>
         <form
           onSubmit={handleTrack}
-          className="mx-auto mt-8 flex max-w-2xl flex-col gap-2.5 sm:flex-row"
+          className="mx-auto mt-6 flex max-w-2xl flex-col gap-2.5 sm:flex-row"
         >
           <label htmlFor="track-ref-input" className="sr-only">
             Order reference number
@@ -136,7 +133,7 @@ function TrackOrderContent() {
             value={queryRef}
             onChange={(e) => setQueryRef(e.target.value)}
             placeholder="Order ref (e.g. THOL-2026-...)"
-            className="min-h-[48px] min-w-0 flex-1 rounded-full border border-hairline bg-surface px-5 text-base font-medium uppercase text-ink sm:text-sm"
+            className="min-h-[44px] min-w-0 flex-1 rounded-md border border-hairline bg-champagne px-4 text-base font-medium uppercase text-ink focus:border-obsidian focus:bg-canvas focus:outline-none sm:text-sm"
           />
           <label htmlFor="track-email-input" className="sr-only">
             Checkout email for verification
@@ -147,12 +144,12 @@ function TrackOrderContent() {
             value={verifyEmail}
             onChange={(e) => setVerifyEmail(e.target.value)}
             placeholder="Checkout email (if signed out)"
-            className="min-h-[48px] min-w-0 flex-1 rounded-full border border-hairline bg-surface px-5 text-base text-ink sm:text-sm"
+            className="min-h-[44px] min-w-0 flex-1 rounded-md border border-hairline bg-champagne px-4 text-base text-ink focus:border-obsidian focus:bg-canvas focus:outline-none sm:text-sm"
           />
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-obsidian px-7 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-obsidian px-6 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft disabled:opacity-50"
           >
             <Search className="h-4 w-4" />
             {loading ? "Checking..." : "Track Order"}
@@ -320,7 +317,7 @@ function TrackOrderContent() {
                           href={s.trackingUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-obsidian px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                          className="inline-flex shrink-0 items-center gap-2 rounded-md bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
                         >
                           TRACK YOUR ORDER
                           <ExternalLink className="h-3.5 w-3.5" />
@@ -454,21 +451,21 @@ function TrackOrderContent() {
               </div>
             </div>
 
-            <div className="flex flex-col justify-between rounded-2xl border border-hairline bg-canvas p-4 text-xs">
+            <div className="flex flex-col justify-between rounded-lg border border-hairline bg-champagne/40 p-4 text-xs">
               <div>
                 <p className="font-semibold text-ink">
-                  Need Dispatch Assistance?
+                  Need Delivery Help?
                 </p>
                 <p className="mt-1 text-ink-secondary">
-                  Quote reference <strong>{remoteOrder.reference}</strong> when contacting our Amritsar atelier concierge ({BRAND_INFO.email}).
+                  Share order reference <strong>{remoteOrder.reference}</strong> when contacting support ({BRAND_INFO.email}).
                 </p>
               </div>
               <Link
                 href="/contact"
-                className="mt-4 inline-flex w-fit items-center gap-2 rounded-full bg-obsidian px-4 py-2 font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                className="mt-4 inline-flex w-fit items-center gap-2 rounded-md bg-obsidian px-4 py-2 font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
               >
                 <Mail className="h-3.5 w-3.5" />
-                Contact Client Concierge
+                Contact Support
               </Link>
             </div>
           </div>

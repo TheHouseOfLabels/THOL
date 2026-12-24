@@ -1,12 +1,12 @@
 export const HERO_SLIDES = [
   {
     id: "royal-sarees",
-    eyebrow: "RIMPLE BHANDARI · THE HOUSE OF LABELS",
-    headline: "Royal Silk & Heirloom Drapery",
-    subtitle: "Style Talks, Fashion Walks — handcrafted raw silk sarees, gilded foil motifs, and bridal couture from our Amritsar atelier.",
-    ctaLabel: "Explore New Arrivals",
+    eyebrow: "The House Of Labels · Amritsar",
+    headline: "Raw Silk Sarees & Bridal Wear",
+    subtitle: "Handcrafted raw silk sarees, foil-work blouses, and occasion wear by Rimple Bhandari.",
+    ctaLabel: "Shop New Arrivals",
     ctaHref: "/collections/whats-new",
-    secondaryLabel: "Shop Raw Silk Sarees",
+    secondaryLabel: "Shop Sarees",
     secondaryHref: "/collections/saree",
     triptych: [
       {
@@ -28,12 +28,12 @@ export const HERO_SLIDES = [
   },
   {
     id: "wedding-edit",
-    eyebrow: "TROUSSEAU & CEREMONIAL COUTURE",
+    eyebrow: "Wedding & Velvet Collection",
     headline: "The Wedding & Velvet Edit",
-    subtitle: "Opulent Chanderi silks, tulle shararas, and hand-worked zardozi velvet tailored for unforgettable celebrations.",
+    subtitle: "Chanderi silk lehengas, shararas, and hand-embroidered velvet suits for weddings and winter events.",
     ctaLabel: "Shop Wedding Collection",
     ctaHref: "/collections/wedding-essentials",
-    secondaryLabel: "Explore Velvet Atelier",
+    secondaryLabel: "Shop Velvet",
     secondaryHref: "/collections/velvet",
     triptych: [
       {
@@ -55,12 +55,12 @@ export const HERO_SLIDES = [
   },
   {
     id: "festive-edit",
-    eyebrow: "FESTIVE & CONTEMPORARY SILHOUETTES",
-    headline: "Luminous Tissue & Tilla Craft",
-    subtitle: "From sculptural satin cowl drapes to hand-worked tilla kurta sets designed for sunlit ceremonies and evening soirées.",
+    eyebrow: "Festive Collection",
+    headline: "Festive Tissue & Tilla Sets",
+    subtitle: "Lightweight satin cowl drapes, crushed tissue anarkalis, and tilla kurta sets for daytime and evening celebrations.",
     ctaLabel: "Shop Festive Edit",
     ctaHref: "/collections/festive-shop",
-    secondaryLabel: "Explore Co-ord Sets",
+    secondaryLabel: "Shop Co-ord Sets",
     secondaryHref: "/collections/coord-set",
     triptych: [
       {

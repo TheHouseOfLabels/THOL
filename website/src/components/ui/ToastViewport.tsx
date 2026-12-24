@@ -1,7 +1,7 @@
 "use client";
 
 import { useStore } from "@/context/StoreContext";
-import { CheckCircle2, Sparkles, X } from "lucide-react";
+import { CheckCircle2, Info, X } from "lucide-react";
 
 export function ToastViewport() {
   const { toasts, dismissToast, openCart } = useStore();
@@ -16,11 +16,11 @@ export function ToastViewport() {
         <div
           key={toast.id}
           role="status"
-          className="pointer-events-auto flex items-start gap-3 rounded-xl border border-gold/30 bg-obsidian px-4 py-3.5 text-canvas shadow-2xl"
+          className="pointer-events-auto flex items-start gap-3 rounded-lg border border-white/15 bg-obsidian px-4 py-3 text-canvas shadow-xl"
         >
           <span className="mt-0.5 shrink-0 text-gold-light" aria-hidden="true">
             {toast.variant === "gold" ? (
-              <Sparkles className="h-4 w-4" />
+              <Info className="h-4 w-4" />
             ) : (
               <CheckCircle2 className="h-4 w-4" />
             )}
@@ -28,15 +28,15 @@ export function ToastViewport() {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-canvas">{toast.title}</p>
             {toast.subtitle && (
-              <p className="mt-0.5 truncate text-xs text-canvas/70">{toast.subtitle}</p>
+              <p className="mt-0.5 truncate text-xs text-canvas/75">{toast.subtitle}</p>
             )}
             {toast.title.includes("Added to Shopping Bag") && (
               <button
                 type="button"
                 onClick={openCart}
-                className="mt-1.5 text-xs font-medium tracking-wider text-gold-light uppercase underline underline-offset-4 hover:text-canvas"
+                className="mt-1.5 text-xs font-semibold text-gold-light underline underline-offset-4 hover:text-canvas"
               >
-                Open Shopping Bag
+                View Bag
               </button>
             )}
           </div>
@@ -44,7 +44,7 @@ export function ToastViewport() {
             type="button"
             onClick={() => dismissToast(toast.id)}
             aria-label="Dismiss notification"
-            className="rounded p-1 text-canvas/60 hover:bg-white/10 hover:text-canvas"
+            className="rounded p-1 text-canvas/65 hover:bg-white/10 hover:text-canvas"
           >
             <X className="h-3.5 w-3.5" />
           </button>

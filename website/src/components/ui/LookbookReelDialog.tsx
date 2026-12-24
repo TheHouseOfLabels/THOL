@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Play, Sparkles, X } from "lucide-react";
+import { ArrowRight, Images, Play, X } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { useMarket } from "@/context/MarketContext";
 import { LOOKBOOK_REEL_ITEMS } from "@/data/editorial";
@@ -74,14 +74,14 @@ export function LookbookReelDialog() {
       closedby="any"
       onClose={closeLookbook}
       aria-labelledby="lookbook-modal-title"
-      className="m-auto max-h-[92dvh] w-[min(94vw,56rem)] overflow-hidden rounded-2xl border border-gold/25 bg-obsidian p-0 text-canvas shadow-2xl"
+      className="m-auto max-h-[92dvh] w-[min(94vw,54rem)] overflow-hidden rounded-lg border border-white/15 bg-obsidian p-0 text-canvas shadow-2xl"
     >
-      <div className="flex max-h-[92dvh] flex-col">
+      <div className="flex max-h-[92dvh] flex-col font-sans">
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-3.5 sm:px-6 sm:py-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <Sparkles className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true" />
-          <h2 id="lookbook-modal-title" className="truncate font-display text-lg tracking-wide sm:text-xl md:text-2xl">
-            Atelier Lookbook — Rimple Bhandari
+          <Images className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true" />
+          <h2 id="lookbook-modal-title" className="truncate font-sans text-base font-semibold sm:text-lg">
+            Lookbook — Rimple Bhandari
           </h2>
         </div>
         <button
@@ -89,7 +89,7 @@ export function LookbookReelDialog() {
           onClick={closeLookbook}
           aria-label="Close lookbook preview"
           autoFocus
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/20 text-canvas hover:bg-white/10"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/20 text-canvas hover:bg-white/10"
         >
           <X className="h-4 w-4" />
         </button>
@@ -104,8 +104,8 @@ export function LookbookReelDialog() {
             sizes="(max-width: 768px) 94vw, 520px"
             className="object-cover object-top"
           />
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-obsidian/90 via-obsidian/35 to-transparent p-5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-light/40 bg-obsidian/70 px-3 py-1 text-[11px] uppercase tracking-widest text-gold-light">
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-obsidian/90 via-obsidian/35 to-transparent p-4">
+            <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-gold-light/40 bg-obsidian/80 px-2.5 py-1 text-[11px] font-medium text-gold-light">
               <Play className="h-3 w-3 fill-current" aria-hidden="true" />
               {currentLook.lookNumber} · {currentLook.season}
             </span>
@@ -113,16 +113,16 @@ export function LookbookReelDialog() {
         </div>
 
         <div className="flex flex-col justify-between p-4 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-6">
-          <div className="space-y-4">
-            <p className="text-xs font-medium uppercase tracking-[0.22em] text-gold-light">
-              Curated Silhouette
+          <div className="space-y-3.5">
+            <p className="text-xs font-semibold text-gold-light">
+              Featured Look
             </p>
-            <h3 className="font-display text-3xl leading-tight text-canvas">
+            <h3 className="font-sans text-2xl font-semibold leading-snug text-canvas">
               {liveProduct?.name ??
-                (loadingProduct ? "Loading silhouette..." : currentLook.lookNumber)}
+                (loadingProduct ? "Loading product..." : currentLook.lookNumber)}
             </h3>
             {liveProduct && (
-              <p className="text-lg font-medium text-gold-light tabular-nums">
+              <p className="text-lg font-bold text-gold-light tabular-nums">
                 {formatMoney(
                   liveProduct.price,
                   liveProduct.currency,
@@ -141,15 +141,15 @@ export function LookbookReelDialog() {
                     closeLookbook();
                     openQuickView(liveProduct);
                   }}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-gold-light px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-obsidian hover:bg-canvas"
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-md bg-gold-light px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-obsidian hover:bg-canvas"
                 >
-                  Quick Shop Piece
+                  Quick Shop
                 </button>
               )}
               <Link
                 href={`/products/${liveProduct?.slug ?? currentLook.slug}`}
                 onClick={closeLookbook}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-white/25 px-5 py-2.5 text-xs font-medium uppercase tracking-wider text-canvas hover:border-gold-light hover:text-gold-light"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-md border border-white/25 px-4 py-2 text-xs font-medium text-canvas hover:border-gold-light hover:text-gold-light"
               >
                 Full Details
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -157,11 +157,11 @@ export function LookbookReelDialog() {
             </div>
           </div>
 
-          <div className="mt-8 border-t border-white/10 pt-4">
-            <p className="mb-3 text-xs uppercase tracking-[0.18em] text-canvas/60">
-              Select Atelier Look
+          <div className="mt-6 border-t border-white/10 pt-4">
+            <p className="mb-2.5 text-xs font-medium text-canvas/65">
+              Select Look
             </p>
-            <div className="grid grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-4 gap-2">
               {LOOKBOOK_REEL_ITEMS.map((item, idx) => (
                 <button
                   key={item.slug}
@@ -169,9 +169,9 @@ export function LookbookReelDialog() {
                   onClick={() => setActiveIdx(idx)}
                   aria-label={`View ${item.lookNumber}`}
                   aria-current={idx === activeIdx ? "true" : undefined}
-                  className={`group relative aspect-[3/4] overflow-hidden rounded-lg border transition ${
+                  className={`group relative aspect-[3/4] overflow-hidden rounded-[4px] border transition ${
                     idx === activeIdx
-                      ? "border-gold-light ring-2 ring-gold-light/40"
+                      ? "border-gold-light ring-1 ring-gold-light"
                       : "border-white/15 opacity-70 hover:opacity-100"
                   }`}
                 >

@@ -5,7 +5,7 @@ import type {
   ProductSwatchSiblingDto,
   PublicAvailabilityStatus,
 } from "@thol/contracts";
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { DrizzleDb } from "../../database/database.service";
 import {
   categories,
@@ -15,6 +15,7 @@ import {
   productCategories,
   productMarketPrices,
   productMedia,
+  productReviews,
   products,
   productVariants,
   storeSettings,
@@ -47,6 +48,7 @@ export async function hydrateProducts(
     collectionLinkRows,
     allCategories,
     marketPriceRows,
+    ratingRows,
   ] = await Promise.all([
     db
       .select()
@@ -116,7 +118,34 @@ export async function hydrateProducts(
             ),
           )
       : Promise.resolve([]),
+    db
+      .select({
+        productId: productReviews.productId,
+        reviewCount: sql<number>`count(*)::int`,
+        ratingAvg: sql<number>`round(avg(${productReviews.rating})::numeric, 1)::float`,
+      })
+      .from(productReviews)
+      .where(
+        and(
+          inArray(productReviews.productId, productIds),
+          eq(productReviews.status, "approved"),
+        ),
+      )
+      .groupBy(productReviews.productId),
   ]);
+
+  const ratingByProductId = new Map(
+    ratingRows.map((rr) => [
+      rr.productId,
+      {
+        reviewCount: Number(rr.reviewCount) || 0,
+        ratingAvg:
+          rr.ratingAvg !== null && Number.isFinite(Number(rr.ratingAvg))
+            ? Number(rr.ratingAvg)
+            : null,
+      },
+    ]),
+  );
 
   const marketPriceByProductId = new Map(
     marketPriceRows.map((mp) => [mp.productId, mp]),
@@ -424,6 +453,8 @@ export async function hydrateProducts(
         ? productAvailability
         : "unavailable",
       purchasable: availableInMarket ? productPurchasable : false,
+      ratingAvg: ratingByProductId.get(product.id)?.ratingAvg ?? null,
+      reviewCount: ratingByProductId.get(product.id)?.reviewCount ?? 0,
     });
   }
 

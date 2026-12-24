@@ -13,6 +13,8 @@ import { SizeGuideDialog } from "@/components/ui/SizeGuideDialog";
 import { LookbookReelDialog } from "@/components/ui/LookbookReelDialog";
 import { ToastViewport } from "@/components/ui/ToastViewport";
 import { WelcomeInsiderModal } from "@/components/ui/WelcomeInsiderModal";
+import { fetchStoreCategories } from "@/lib/store-catalog-api";
+import { fetchStoreCmsAnnouncements } from "@/lib/store-phase45-api";
 import { absoluteUrl, getSiteUrl, OG_DEFAULT_IMAGE, safeJsonLd } from "@/lib/seo";
 import { BRAND_INFO } from "@/lib/tokens";
 
@@ -169,7 +171,12 @@ const structuredData = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const [liveCategories, liveAnnouncements] = await Promise.all([
+    fetchStoreCategories().catch(() => []),
+    fetchStoreCmsAnnouncements().catch(() => []),
+  ]);
+
   return (
     <html lang="en" className={`${cormorant.variable} ${jakarta.variable}`}>
       <body className="min-h-[100dvh] flex flex-col bg-canvas text-ink antialiased">
@@ -183,12 +190,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <MarketProvider>
           <a
             href="#main-content"
-            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-obsidian focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-canvas"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-obsidian focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-canvas"
           >
             Skip to main content
           </a>
 
-          <Header />
+          <Header
+            liveCategories={liveCategories}
+            liveAnnouncements={liveAnnouncements}
+          />
 
           <main id="main-content" className="flex-1">
             {children}

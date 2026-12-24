@@ -27,7 +27,7 @@ export function SizeGuideDialog() {
       closedby="any"
       onClose={closeSizeGuide}
       aria-labelledby="size-guide-modal-title"
-      className="mt-auto mb-0 mx-0 max-h-[88dvh] w-full max-w-none overflow-hidden rounded-t-3xl border-t border-hairline bg-canvas p-0 text-ink shadow-2xl md:m-auto md:w-[min(92vw,42rem)] md:rounded-2xl md:border"
+      className="mt-auto mb-0 mx-0 max-h-[88dvh] w-full max-w-none overflow-hidden rounded-t-xl border-t border-hairline bg-canvas p-0 text-ink shadow-2xl md:m-auto md:w-[min(92vw,42rem)] md:rounded-lg md:border"
     >
       <DraggableBottomSheetBody
         onDismiss={closeSizeGuide}
@@ -36,8 +36,8 @@ export function SizeGuideDialog() {
       <div className="flex shrink-0 items-center justify-between border-b border-hairline bg-surface px-5 py-3.5 sm:px-6 sm:py-4">
         <div className="flex items-center gap-2.5">
           <Ruler className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
-          <h2 id="size-guide-modal-title" className="font-display text-2xl font-medium tracking-tight">
-            Atelier Size & Fit Guide
+          <h2 id="size-guide-modal-title" className="font-sans text-lg font-semibold tracking-tight">
+            Size &amp; Fit Guide
           </h2>
         </div>
         <button
@@ -45,7 +45,7 @@ export function SizeGuideDialog() {
           onClick={closeSizeGuide}
           aria-label="Close size guide"
           autoFocus
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-hairline text-ink hover:bg-champagne"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-hairline text-ink hover:bg-champagne"
         >
           <X className="h-4 w-4" />
         </button>
@@ -60,7 +60,7 @@ export function SizeGuideDialog() {
           role="region"
           aria-label="Garment size chart"
           tabIndex={0}
-          className="overflow-x-auto rounded-xl border border-hairline bg-surface"
+          className="overflow-x-auto rounded-md border border-hairline bg-surface"
         >
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Garment measurement chart in inches</caption>
@@ -87,8 +87,8 @@ export function SizeGuideDialog() {
           </table>
         </div>
 
-        <div className="rounded-xl border border-gold/25 bg-champagne/50 p-4 text-xs leading-relaxed text-ink-secondary">
-          <p className="font-semibold text-ink">Made-to-Measure & Saree Notes</p>
+        <div className="rounded-md border border-hairline bg-champagne/60 p-4 text-xs leading-relaxed text-ink-secondary">
+          <p className="font-semibold text-ink">Made-to-Measure &amp; Saree Notes</p>
           <p className="mt-1">
             Select <strong>Custom Tailoring</strong> on applicable pieces to submit personal measurements, or choose <strong>Free Size</strong> on Sarees (includes unstitched blouse fabric ready for tailoring).
           </p>
@@ -98,14 +98,14 @@ export function SizeGuideDialog() {
           <Link
             href="/size-guide"
             onClick={closeSizeGuide}
-            className="text-xs font-medium tracking-wider uppercase text-ink underline underline-offset-4 hover:text-gold"
+            className="text-xs font-semibold text-gold hover:underline"
           >
-            View Complete Measurement Guide
+            View Complete Guide
           </Link>
           <button
             type="button"
             onClick={closeSizeGuide}
-            className="rounded-full bg-obsidian px-5 py-2 text-xs font-medium tracking-wider uppercase text-canvas hover:bg-obsidian-soft"
+            className="rounded-md bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
           >
             Done
           </button>
