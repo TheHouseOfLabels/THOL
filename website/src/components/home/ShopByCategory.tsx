@@ -32,8 +32,8 @@ export function ShopByCategory({
     <section className="border-y border-hairline bg-champagne/55 py-14 lg:py-20">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div className="flex items-center gap-4">
-            <h2 className="font-display text-4xl leading-[1.05] font-normal text-ink sm:text-5xl">
+          <div className="flex items-center gap-3 sm:gap-4">
+            <h2 className="font-display text-[clamp(2.1rem,8vw,3rem)] leading-[1.06] font-normal text-ink">
               Curated Looks,
               <br />
               <span className="italic text-gold">Royal Craft.</span>
@@ -109,14 +109,14 @@ export function ShopByCategory({
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-6">
             {coreCategories.map((cat) => (
               <Link
                 key={cat.slug}
                 href={`/collections/${cat.slug}`}
-                className="group flex items-center gap-3 rounded-xl border border-hairline bg-surface p-2.5 transition hover:border-obsidian/40 hover:shadow-sm"
+                className="group flex items-center gap-2.5 rounded-xl border border-hairline bg-surface p-2 transition hover:border-obsidian/40 hover:shadow-sm sm:gap-3 sm:p-2.5"
               >
-                <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-champagne">
+                <div className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-champagne sm:h-14 sm:w-11">
                   <CatalogImage
                     src={cat.image}
                     alt={cat.name}
@@ -126,11 +126,11 @@ export function ShopByCategory({
                     className="object-cover object-top transition duration-500 group-hover:scale-105"
                   />
                 </div>
-                <div className="min-w-0">
-                  <p className="truncate font-display text-base font-medium text-ink group-hover:text-gold">
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 font-display text-[15px] leading-tight font-medium text-ink group-hover:text-gold sm:truncate sm:text-base">
                     {cat.name}
                   </p>
-                  <p className="text-[10px] uppercase tracking-wider text-ink-muted">
+                  <p className="mt-0.5 text-[10px] uppercase tracking-wider text-ink-muted">
                     Explore →
                   </p>
                 </div>

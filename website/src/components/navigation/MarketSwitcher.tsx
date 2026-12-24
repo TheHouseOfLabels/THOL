@@ -48,7 +48,11 @@ export function MarketSwitcher({
           className="cursor-pointer rounded-full border border-white/20 bg-obsidian-soft px-2.5 py-0.5 text-[11px] font-medium text-canvas focus:border-gold-light focus:outline-none"
         >
           {activeMarkets.map((m) => (
-            <option key={m.countryCode} value={m.countryCode}>
+            <option
+              key={m.countryCode}
+              value={m.countryCode}
+              className="bg-obsidian text-canvas"
+            >
               {isoToFlag(m.countryCode)} {m.countryCode} · {m.currencyCode}
             </option>
           ))}
@@ -89,7 +93,7 @@ export function MarketSwitcher({
         <div
           role="listbox"
           aria-label="Choose your country or region"
-          className="absolute bottom-full left-0 z-50 mb-2 w-72 overflow-hidden rounded-xl border border-white/15 bg-[#191816] text-canvas shadow-2xl sm:left-auto sm:right-0"
+          className="absolute bottom-full left-1/2 z-50 mb-2 w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-xl border border-white/15 bg-[#191816] text-canvas shadow-2xl sm:left-0 sm:translate-x-0"
         >
           <div className="border-b border-white/10 px-3.5 py-2.5">
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-light">

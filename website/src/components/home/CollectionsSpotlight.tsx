@@ -7,7 +7,7 @@ export function CollectionsSpotlight() {
     <section className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 lg:py-24">
       {/* Monumental Typographic Header (Ref 3 Inspired) */}
       <div className="border-b border-hairline pb-4">
-        <h2 className="font-display text-[clamp(2.8rem,8.5vw,7.4rem)] leading-[0.88] font-normal tracking-[0.04em] text-ink uppercase">
+        <h2 className="font-display text-[clamp(2.2rem,9vw,7.4rem)] leading-[0.94] font-normal tracking-[0.04em] text-ink uppercase">
           COLLECTIONS
         </h2>
       </div>
@@ -24,7 +24,7 @@ export function CollectionsSpotlight() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <Link
               href="/products/kurta-set-mayuri-fuchsia-pink-ivory-gold"
               className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-hairline bg-champagne"
@@ -39,29 +39,28 @@ export function CollectionsSpotlight() {
               />
             </Link>
 
-            <div className="flex flex-col justify-between gap-4">
-              <Link
-                href="/products/blush-anchor-cape-coord-set"
-                className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-hairline bg-champagne"
-              >
-                <Image
-                  src="/images/products/blush-anchor-cape-coord-set-1.jpg"
-                  alt="Blush Anchor Cape Co-ord Set"
-                  fill
-                  loading="lazy"
-                  sizes="(max-width: 1024px) 45vw, 220px"
-                  className="object-cover object-top transition duration-700 group-hover:scale-105"
-                />
-              </Link>
-              <Link
-                href="/collections"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-obsidian px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-canvas transition hover:bg-gold"
-              >
-                View All Edits
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
+            <Link
+              href="/products/blush-anchor-cape-coord-set"
+              className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-hairline bg-champagne"
+            >
+              <Image
+                src="/images/products/blush-anchor-cape-coord-set-1.jpg"
+                alt="Blush Anchor Cape Co-ord Set"
+                fill
+                loading="lazy"
+                sizes="(max-width: 1024px) 45vw, 220px"
+                className="object-cover object-top transition duration-700 group-hover:scale-105"
+              />
+            </Link>
           </div>
+
+          <Link
+            href="/collections"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-obsidian px-6 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-canvas transition hover:bg-gold sm:w-auto"
+          >
+            View All Edits
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
 
         {/* Right Hero Editorial Collage */}
@@ -77,20 +76,20 @@ export function CollectionsSpotlight() {
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-obsidian/75 via-transparent to-transparent"
+              className="absolute inset-0 bg-gradient-to-t from-obsidian/88 via-obsidian/30 to-transparent"
             />
-            <div className="absolute inset-x-6 bottom-6 flex flex-wrap items-end justify-between gap-4">
+            <div className="absolute inset-x-4 bottom-4 flex flex-wrap items-end justify-between gap-3 sm:inset-x-6 sm:bottom-6 sm:gap-4">
               <div>
-                <p className="font-display text-3xl italic text-gold-light sm:text-4xl">
+                <p className="font-display text-2xl italic text-gold-light sm:text-4xl">
                   The Heritage Edit
                 </p>
-                <p className="mt-1 text-sm text-canvas/85">
+                <p className="mt-1 text-xs text-canvas/85 sm:text-sm">
                   Pure Silk Chanderi Anarkali with Hand &amp; Dori Embroidery
                 </p>
               </div>
               <Link
                 href="/products/pure-silk-chanderi-anarkali-with-salwar-and-tulle-dupatta"
-                className="rounded-full bg-canvas px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-obsidian transition hover:bg-gold-light"
+                className="inline-flex min-h-[40px] items-center rounded-full bg-canvas px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-obsidian transition hover:bg-gold-light"
               >
                 Shop This Piece
               </Link>

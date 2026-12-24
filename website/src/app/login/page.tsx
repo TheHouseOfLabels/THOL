@@ -131,7 +131,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
               />
             </div>
 
@@ -155,14 +155,14 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 pr-11 text-sm text-ink"
+                  className="min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 pr-12 text-base text-ink sm:text-sm"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPass((s) => !s)}
                   aria-pressed={showPass}
                   aria-label={showPass ? "Hide password" : "Show password"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-ink-muted hover:text-ink"
+                  className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-ink-muted hover:text-ink"
                 >
                   {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>

@@ -149,7 +149,7 @@ export default async function HomePage({
           className="mx-auto mt-4 max-w-[1440px] px-4 sm:px-6 lg:px-10"
         >
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
-            Live catalog service unavailable ({catalogError}). Start backend API on port 4000 and run <code className="font-mono">pnpm db:import-catalog</code> to display catalog products.
+            Our online catalogue is momentarily refreshing. Please reload in a moment or message our Amritsar atelier concierge for assistance.
           </div>
         </div>
       )}

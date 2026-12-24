@@ -27,13 +27,15 @@ export function BrandLogo({
   className = "",
 }: BrandLogoProps) {
   const dims = SIZE_MAP[size];
+  const hasCustomHeight = /(?:^|\s)(?:[a-z0-9-]+:)*h-/.test(className);
+  const sizeClass = hasCustomHeight ? "w-auto" : dims.className;
   const img = (
     <Image
       src={SRC_MAP[variant]}
       alt="The House Of Labels — RB Crown Emblem"
       width={dims.width}
       height={dims.height}
-      className={`${dims.className} object-contain select-none ${className}`}
+      className={`${sizeClass} object-contain select-none ${className}`}
     />
   );
 

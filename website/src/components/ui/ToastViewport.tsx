@@ -10,7 +10,7 @@ export function ToastViewport() {
     <div
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed bottom-4 right-4 z-[90] flex max-w-sm flex-col gap-2.5 sm:bottom-6 sm:right-6"
+      className="pointer-events-none fixed inset-x-4 bottom-[calc(4.85rem+env(safe-area-inset-bottom,0px))] z-[90] flex flex-col gap-2.5 sm:inset-x-auto sm:right-6 sm:w-full sm:max-w-sm lg:bottom-6"
     >
       {toasts.map((toast) => (
         <div

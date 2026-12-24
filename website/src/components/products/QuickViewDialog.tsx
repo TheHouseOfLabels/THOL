@@ -79,20 +79,21 @@ function QuickViewBody({
     (selectedVariantObj ? selectedVariantObj.purchasable : product.inStock);
 
   return (
-    <div className="relative grid max-h-[90dvh] overflow-y-auto md:grid-cols-[1fr_1.05fr]">
-          <button
-            type="button"
-            onClick={closeQuickView}
-            aria-label="Close quick view"
-            autoFocus
-            className="absolute right-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-canvas/95 text-ink shadow-sm hover:bg-obsidian hover:text-canvas"
-          >
-            <X className="h-4 w-4" />
-          </button>
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <button
+        type="button"
+        onClick={closeQuickView}
+        aria-label="Close quick view"
+        autoFocus
+        className="absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-canvas/95 text-ink shadow-sm hover:bg-obsidian hover:text-canvas sm:right-4 sm:top-4 sm:h-9 sm:w-9"
+      >
+        <X className="h-4 w-4" />
+      </button>
 
+      <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[1fr_1.05fr]">
           {/* Left: Product Gallery */}
           <div className="flex flex-col gap-3 bg-champagne/60 p-4 md:p-5">
-            <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-champagne">
+            <div className="relative aspect-[4/4.5] max-h-[48dvh] w-full overflow-hidden rounded-xl bg-champagne md:aspect-[3/4] md:max-h-none">
               <Image
                 src={product.images[selectedImage] || product.images[0]}
                 alt={product.name}
@@ -130,7 +131,7 @@ function QuickViewBody({
           </div>
 
           {/* Right: Amazon-Speed Purchase Controls */}
-          <div className="flex flex-col justify-between p-6 md:p-7">
+          <div className="flex flex-col justify-between p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] md:p-7">
             <div className="space-y-4">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
@@ -265,14 +266,14 @@ function QuickViewBody({
                       value={customNote}
                       onChange={(e) => setCustomNote(e.target.value)}
                       placeholder="e.g. Bust 37, Waist 30, Length 52 in"
-                      className="mt-1 w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink"
+                      className="mt-1 min-h-[44px] w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-base text-ink sm:text-sm"
                     />
                   </div>
                 )}
               </div>
 
               {/* Quantity & Actions */}
-              <div className="flex items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2.5 pt-1 sm:flex-nowrap sm:gap-3">
                 <div className="inline-flex items-center rounded-full border border-hairline bg-surface">
                   <button
                     type="button"
@@ -354,7 +355,7 @@ function QuickViewBody({
               </button>
             </div>
 
-            <div className="mt-5 flex items-center justify-between border-t border-hairline pt-4 text-xs text-ink-secondary">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4 text-xs text-ink-secondary">
               <span>SKU: {product.sku}</span>
               <Link
                 href={`/products/${product.slug}`}
@@ -366,6 +367,7 @@ function QuickViewBody({
               </Link>
             </div>
           </div>
+      </div>
     </div>
   );
 }

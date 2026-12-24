@@ -40,7 +40,7 @@ export function SearchDialog() {
     clearRecentSearches,
     addToCart,
   } = useStore();
-  const { buildMarketPath } = useMarket();
+  const { activeMarket, buildMarketPath } = useMarket();
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -73,6 +73,7 @@ export function SearchDialog() {
           {
             q: query.trim() || undefined,
             category: scope === "all" ? undefined : scope,
+            country: activeMarket.countryCode,
             limit: query.trim() ? 8 : 6,
             sort: "featured",
           },
@@ -100,7 +101,7 @@ export function SearchDialog() {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [isSearchOpen, query, scope]);
+  }, [isSearchOpen, query, scope, activeMarket.countryCode]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,12 +123,12 @@ export function SearchDialog() {
       closedby="any"
       onClose={closeSearch}
       aria-label="Search The House Of Labels"
-      className="mx-auto mt-4 w-[min(95vw,60rem)] rounded-2xl border border-hairline bg-canvas p-0 text-ink shadow-2xl md:mt-12"
+      className="mx-auto mt-3 mb-auto max-h-[88dvh] w-[min(95vw,60rem)] overflow-hidden rounded-2xl border border-hairline bg-canvas p-0 text-ink shadow-2xl md:mt-12"
     >
-      <div className="max-h-[84dvh] overflow-y-auto p-5 md:p-6">
+      <div className="max-h-[88dvh] overflow-y-auto overscroll-contain p-4 sm:p-5 md:p-6">
         <search>
           <form onSubmit={handleSubmit} className="space-y-3">
-            <div className="flex items-center gap-3 rounded-full border border-ink/20 bg-surface px-4 py-2.5 focus-within:border-obsidian focus-within:ring-2 focus-within:ring-gold/30">
+            <div className="flex items-center gap-2.5 rounded-full border border-ink/20 bg-surface px-3.5 py-2 focus-within:border-obsidian focus-within:ring-2 focus-within:ring-gold/30 sm:gap-3 sm:px-4 sm:py-2.5">
               <Search className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
               <label htmlFor="global-search-input" className="sr-only">
                 Search sarees, anarkalis, velvet sets, fabrics, or SKU
@@ -140,16 +141,16 @@ export function SearchDialog() {
                 enterKeyHint="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search raw silk sarees, chanderi anarkalis, velvet suits, or SKU..."
+                placeholder="Search sarees, anarkalis, velvet..."
                 autoComplete="off"
-                className="w-full bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none md:text-base"
+                className="min-w-0 w-full bg-transparent text-base text-ink placeholder:text-ink-muted focus:outline-none"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
                   aria-label="Clear search query"
-                  className="rounded-full p-1 text-ink-muted hover:bg-champagne hover:text-ink"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-champagne hover:text-ink"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -158,19 +159,20 @@ export function SearchDialog() {
                 type="button"
                 onClick={closeSearch}
                 aria-label="Close search"
-                className="rounded-full border border-hairline px-2.5 py-1 text-[11px] font-medium text-ink-secondary hover:bg-champagne"
+                className="flex min-h-[34px] shrink-0 items-center justify-center rounded-full border border-hairline px-3 py-1 text-[11px] font-medium text-ink-secondary hover:bg-champagne"
               >
-                Esc
+                <span className="sm:hidden">Close</span>
+                <span className="hidden sm:inline">Esc</span>
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
               {SCOPE_CATEGORIES.map((c) => (
                 <button
                   key={c.slug}
                   type="button"
                   onClick={() => setScope(c.slug)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${
                     scope === c.slug
                       ? "bg-obsidian text-canvas"
                       : "border border-hairline bg-surface text-ink-secondary hover:border-obsidian hover:text-ink"
@@ -304,7 +306,7 @@ export function SearchDialog() {
                           if (query.trim()) addRecentSearch(query.trim());
                           closeSearch();
                         }}
-                        className="line-clamp-1 font-display text-sm font-medium text-ink group-hover:text-gold"
+                        className="line-clamp-1 font-display text-[15px] leading-snug font-medium text-ink group-hover:text-gold"
                       >
                         {p.name}
                       </Link>

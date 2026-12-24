@@ -358,12 +358,31 @@ export async function registerCustomerBackendApi(input: {
   password: string;
   fullName: string;
   phone?: string;
+  redirectTo?: string;
 }) {
   return storeApiRequest<{
     userId: string;
     email: string;
     verificationRequired: boolean;
+    accessToken?: string;
+    refreshToken?: string;
+    expiresAt?: number | null;
+    tokenType?: string;
   }>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify(input),
+    token: null,
+  });
+}
+
+export async function resendVerificationBackendApi(input: {
+  email: string;
+  redirectTo?: string;
+}) {
+  return storeApiRequest<{
+    requested: boolean;
+    message: string;
+  }>("/auth/resend-verification", {
     method: "POST",
     body: JSON.stringify(input),
     token: null,

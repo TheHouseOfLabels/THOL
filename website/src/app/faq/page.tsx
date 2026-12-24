@@ -16,13 +16,13 @@ export default function FaqPage() {
       title="Frequently Asked Questions"
       subtitle="Verified guidance on sizing, raw silk & Chanderi craftsmanship, insured shipping, and returns."
     >
-      <section aria-label="Frequently asked questions" className="divide-y divide-hairline rounded-2xl border border-hairline bg-surface px-6">
+      <section aria-label="Frequently asked questions" className="divide-y divide-hairline rounded-2xl border border-hairline bg-surface px-4 sm:px-6">
         {FAQ_ITEMS.map((item) => (
-          <details key={item.question} name="faq" className="group py-5">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-xl font-medium text-ink sm:text-2xl">
+          <details key={item.question} name="faq" className="group py-4 sm:py-5">
+            <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4 font-display text-xl leading-snug font-medium text-ink sm:text-2xl">
               <span>{item.question}</span>
-              <span className="text-gold group-open:hidden">+</span>
-              <span className="hidden text-gold group-open:inline">−</span>
+              <span className="shrink-0 text-gold group-open:hidden">+</span>
+              <span className="hidden shrink-0 text-gold group-open:inline">−</span>
             </summary>
             <p className="mt-3 text-sm leading-relaxed text-ink-secondary">{item.answer}</p>
           </details>

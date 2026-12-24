@@ -249,12 +249,12 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
       </nav>
 
       {/* Main Two-Column PDP Split */}
-      <div className="grid items-start gap-8 lg:grid-cols-[1.15fr_0.85fr] xl:gap-12">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] xl:gap-12">
         {/* LEFT: Vertical Thumbnail Rail + Zoomable Portrait Gallery */}
-        <div className="flex flex-col-reverse gap-3 md:flex-row lg:sticky lg:top-28 lg:self-start">
+        <div className="min-w-0 flex flex-col-reverse gap-3 md:flex-row lg:sticky lg:top-28 lg:self-start">
           {/* Thumbnails */}
           {product.images.length > 1 && (
-            <div className="flex gap-2.5 overflow-x-auto pb-1 md:w-20 md:flex-col md:overflow-visible">
+            <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar md:w-20 md:shrink-0 md:flex-col md:overflow-visible">
               {product.images.map((src, idx) => (
                 <button
                   key={src}
@@ -350,7 +350,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                       {activeImg + 1} / {product.images.length}
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-obsidian/70 px-3 py-1.5 text-[11px] font-medium text-canvas backdrop-blur-xs">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-obsidian/70 text-canvas backdrop-blur-xs sm:h-auto sm:w-auto sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-[11px] sm:font-medium">
                     <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
                     <span className="hidden sm:inline">Hover Zoom · Click Fullscreen</span>
                   </span>
@@ -383,7 +383,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
               <button
                 type="button"
                 onClick={openLookbook}
-                className="absolute bottom-12 left-4 z-10 inline-flex items-center gap-2 rounded-full border border-white/25 bg-obsidian/80 px-4 py-2 text-xs font-medium text-canvas backdrop-blur-md transition hover:border-gold-light hover:text-gold-light md:bottom-4"
+                className="absolute bottom-14 left-3 z-10 inline-flex min-h-[38px] items-center gap-2 rounded-full border border-white/25 bg-obsidian/80 px-3.5 py-2 text-[11px] font-medium text-canvas backdrop-blur-md transition hover:border-gold-light hover:text-gold-light sm:px-4 sm:text-xs md:bottom-4 md:left-4"
               >
                 <Images className="h-3.5 w-3.5 text-gold-light" aria-hidden="true" />
                 Explore Lookbook Gallery
@@ -393,7 +393,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
         </div>
 
         {/* RIGHT: Sticky Amazon-Smooth Purchase Column */}
-        <div className="space-y-6 lg:sticky lg:top-28">
+        <div className="min-w-0 space-y-6 lg:sticky lg:top-28">
           {/* Header & Price */}
           <div className="border-b border-hairline pb-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -403,7 +403,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
               <span className="text-[11px] font-medium text-ink-muted">SKU: {product.sku}</span>
             </div>
 
-            <h1 className="mt-2 font-display text-3xl leading-[1.12] font-normal text-ink sm:text-4xl">
+            <h1 className="mt-2 font-display text-[clamp(1.9rem,7vw,2.35rem)] leading-[1.12] font-normal text-ink">
               {product.name}
             </h1>
 
@@ -469,7 +469,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                         router.push(buildMarketPath(`/products/${sw.linkedSlug}`));
                       }
                     }}
-                    className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
+                    className={`inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
                       isCurrent
                         ? "border-obsidian bg-obsidian text-canvas"
                         : "border-hairline bg-surface text-ink hover:border-obsidian"
@@ -495,7 +495,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
               <button
                 type="button"
                 onClick={openSizeGuide}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink underline underline-offset-4 hover:text-gold"
+                className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-ink underline underline-offset-4 hover:text-gold"
               >
                 <Ruler className="h-3.5 w-3.5" />
                 Size Guide
@@ -555,7 +555,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                   value={customMeasurements}
                   onChange={(e) => setCustomMeasurements(e.target.value)}
                   placeholder="e.g. Bust 37 in, Waist 30 in, Sleeve 18 in, Length 54 in"
-                  className="mt-1.5 w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink"
+                  className="mt-1.5 min-h-[44px] w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-base text-ink sm:text-sm"
                 />
               </div>
             )}
@@ -563,13 +563,13 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
 
           {/* Primary Purchase Actions */}
           <div className="space-y-3 pt-1">
-            <div className="flex items-center gap-3">
-              <div className="inline-flex items-center rounded-full border border-hairline bg-surface">
+            <div className="flex flex-wrap items-center gap-2.5 sm:flex-nowrap sm:gap-3">
+              <div className="order-1 inline-flex min-h-[46px] items-center rounded-full border border-hairline bg-surface">
                 <button
                   type="button"
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
                   aria-label="Decrease quantity"
-                  className="px-4 py-3 text-sm font-semibold hover:text-gold"
+                  className="flex h-11 w-10 items-center justify-center text-sm font-semibold hover:text-gold"
                 >
                   −
                 </button>
@@ -580,7 +580,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                   type="button"
                   onClick={() => setQty((q) => Math.min(10, q + 1))}
                   aria-label="Increase quantity"
-                  className="px-4 py-3 text-sm font-semibold hover:text-gold"
+                  className="flex h-11 w-10 items-center justify-center text-sm font-semibold hover:text-gold"
                 >
                   +
                 </button>
@@ -599,10 +599,10 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                     selectedVariantObj?.id,
                   )
                 }
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-obsidian px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-canvas transition hover:bg-obsidian-soft disabled:cursor-not-allowed disabled:opacity-45"
+                className="order-3 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-obsidian px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-canvas transition hover:bg-obsidian-soft disabled:cursor-not-allowed disabled:opacity-45 sm:order-2 sm:w-auto sm:flex-1 sm:tracking-[0.16em]"
               >
-                <ShoppingBag className="h-4 w-4 text-gold-light" />
-                {selectedPurchasable ? "Add to Shopping Bag" : "Unavailable Online"}
+                <ShoppingBag className="h-4 w-4 shrink-0 text-gold-light" />
+                <span>{selectedPurchasable ? "Add to Shopping Bag" : "Unavailable Online"}</span>
               </button>
 
               <button
@@ -610,7 +610,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                 onClick={() => void toggleWishlist(product)}
                 aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
                 aria-pressed={wishlisted}
-                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border transition ${
+                className={`order-2 ml-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full border transition sm:order-3 sm:ml-0 ${
                   wishlisted
                     ? "border-garnet bg-garnet text-canvas"
                     : "border-hairline bg-surface text-ink hover:border-obsidian"
@@ -623,7 +623,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                 type="button"
                 onClick={() => void handleShare()}
                 aria-label="Share this piece"
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-hairline bg-surface text-ink transition hover:border-obsidian"
+                className="order-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-hairline bg-surface text-ink transition hover:border-obsidian sm:order-4"
               >
                 <Share2 className="h-4 w-4" />
               </button>
@@ -652,12 +652,12 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                       setAlertEmail(e.target.value);
                     }}
                     placeholder="you@example.com"
-                    className="flex-1 rounded-xl border border-hairline bg-surface px-3.5 py-2 text-sm text-ink"
+                    className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-hairline bg-surface px-3.5 py-2 text-base text-ink sm:text-sm"
                   />
                   <button
                     type="submit"
                     disabled={alertSubmitting}
-                    className="rounded-xl bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-50"
+                    className="min-h-[44px] shrink-0 rounded-xl bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-50"
                   >
                     {alertSubmitting ? "Saving..." : "Notify Me"}
                   </button>
@@ -773,11 +773,11 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value)}
                   placeholder="Enter 6-digit pincode (e.g. 143001)"
-                  className="flex-1 rounded-xl border border-hairline bg-canvas px-3.5 py-2 text-sm text-ink"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-hairline bg-canvas px-3.5 py-2 text-base text-ink sm:text-sm"
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                  className="min-h-[44px] shrink-0 rounded-xl bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
                 >
                   Check
                 </button>
@@ -798,14 +798,14 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
           )}
 
           {/* Trust & Concierge Strip */}
-          <div className="grid grid-cols-3 gap-2.5 text-center">
-            <div className="rounded-xl border border-hairline bg-surface p-3">
+          <div className="grid grid-cols-3 gap-2 text-center sm:gap-2.5">
+            <div className="rounded-xl border border-hairline bg-surface p-2.5 sm:p-3">
               <ShieldCheck className="mx-auto h-4 w-4 text-gold" />
-              <p className="mt-1.5 text-[11px] font-semibold text-ink">Tracked Dispatch</p>
+              <p className="mt-1.5 text-[10px] leading-tight font-semibold text-ink sm:text-[11px]">Tracked Dispatch</p>
             </div>
-            <div className="rounded-xl border border-hairline bg-surface p-3">
+            <div className="rounded-xl border border-hairline bg-surface p-2.5 sm:p-3">
               <RotateCcw className="mx-auto h-4 w-4 text-gold" />
-              <p className="mt-1.5 text-[11px] font-semibold text-ink">
+              <p className="mt-1.5 text-[10px] leading-tight font-semibold text-ink sm:text-[11px]">
                 {isInternationalProduct
                   ? activeMarket.returnPolicyConfigured &&
                     activeMarket.returnWindowDays !== null
@@ -823,10 +823,10 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
               )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-xl border border-hairline bg-surface p-3 transition hover:border-obsidian"
+              className="rounded-xl border border-hairline bg-surface p-2.5 transition hover:border-obsidian sm:p-3"
             >
               <MessageCircle className="mx-auto h-4 w-4 text-gold" />
-              <p className="mt-1.5 text-[11px] font-semibold text-ink">Atelier Styling</p>
+              <p className="mt-1.5 text-[10px] leading-tight font-semibold text-ink sm:text-[11px]">Atelier Styling</p>
             </a>
           </div>
 
@@ -952,10 +952,10 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
       )}
 
       {/* Mobile Sticky Bottom Add-To-Bag Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-hairline bg-canvas/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur-md lg:hidden">
-        <div className="min-w-0">
+      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-hairline bg-canvas/95 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur-md lg:hidden">
+        <div className="min-w-0 flex-1">
           <p className="truncate font-display text-base font-medium text-ink">{product.name}</p>
-          <p className="text-xs font-semibold text-ink tabular-nums">
+          <p className="truncate text-xs font-semibold text-ink tabular-nums">
             {availableInMarket ? `${formattedDisplayPrice} · Size ${selectedSize}` : `Unavailable in ${activeMarket.countryName}`}
           </p>
         </div>
@@ -972,7 +972,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
               selectedVariantObj?.id,
             )
           }
-          className="shrink-0 rounded-full bg-obsidian px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas disabled:opacity-45"
+          className="min-h-[44px] shrink-0 rounded-full bg-obsidian px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas disabled:opacity-45"
         >
           {selectedPurchasable ? "Add to Bag" : "Unavailable"}
         </button>

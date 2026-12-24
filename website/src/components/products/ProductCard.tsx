@@ -76,20 +76,20 @@ export function ProductCard({ product, priority = false, compact = false }: Prod
         </Link>
 
         {/* Top Row: Editorial Badge & Wishlist Heart */}
-        <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-start justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
+        <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start justify-between gap-1.5 sm:inset-x-3 sm:top-3 sm:gap-2">
+          <div className="flex min-w-0 max-w-[calc(100%-2.5rem)] flex-col items-start gap-1">
             {product.badge && (
-              <span className="rounded-full border border-ink/10 bg-canvas/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink backdrop-blur-xs">
+              <span className="max-w-full truncate rounded-full border border-ink/10 bg-canvas/92 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-ink backdrop-blur-xs sm:px-2.5 sm:py-1 sm:text-[10px] sm:tracking-[0.14em]">
                 {product.badge}
               </span>
             )}
             {availabilityStatus === "low_stock" && (
-              <span className="rounded-full border border-gold/40 bg-champagne/95 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-obsidian backdrop-blur-xs">
+              <span className="max-w-full truncate rounded-full border border-gold/40 bg-champagne/95 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-obsidian backdrop-blur-xs sm:px-2.5 sm:py-1 sm:text-[10px] sm:tracking-[0.14em]">
                 Limited Pieces
               </span>
             )}
             {availabilityStatus === "coming_soon" && (
-              <span className="rounded-full border border-ink/15 bg-surface/95 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink backdrop-blur-xs">
+              <span className="max-w-full truncate rounded-full border border-ink/15 bg-surface/95 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-ink backdrop-blur-xs sm:px-2.5 sm:py-1 sm:text-[10px] sm:tracking-[0.14em]">
                 Coming Soon
               </span>
             )}
@@ -104,10 +104,10 @@ export function ProductCard({ product, priority = false, compact = false }: Prod
             }}
             aria-label={wishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
             aria-pressed={wishlisted}
-            className={`pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border transition ${
+            className={`pointer-events-auto relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition after:absolute after:-inset-1.5 after:content-[''] sm:h-9 sm:w-9 ${
               wishlisted
                 ? "border-garnet bg-garnet text-canvas shadow-sm"
-                : "border-ink/10 bg-canvas/90 text-ink hover:border-ink hover:bg-obsidian hover:text-canvas"
+                : "border-ink/10 bg-canvas/92 text-ink hover:border-ink hover:bg-obsidian hover:text-canvas"
             }`}
           >
             <Heart className={`h-3.5 w-3.5 ${wishlisted ? "fill-current" : ""}`} />
@@ -181,7 +181,7 @@ export function ProductCard({ product, priority = false, compact = false }: Prod
               openQuickView(product);
             }}
             aria-label={`Quick shop ${product.name}`}
-            className="absolute bottom-2.5 right-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-ink/10 bg-canvas/92 text-ink shadow-sm md:hidden"
+            className="absolute bottom-2 right-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-ink/10 bg-canvas/95 text-ink shadow-sm after:absolute after:-inset-1 after:content-[''] md:hidden"
           >
             <ShoppingBag className="h-3.5 w-3.5" />
           </button>
@@ -189,18 +189,18 @@ export function ProductCard({ product, priority = false, compact = false }: Prod
       </div>
 
       {/* Product Details Row */}
-      <div className="mt-3 flex flex-1 flex-col justify-between gap-1.5 px-0.5">
+      <div className="mt-2.5 flex flex-1 flex-col justify-between gap-1.5 px-0.5 sm:mt-3">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+          <p className="truncate text-[10px] font-medium uppercase tracking-[0.12em] text-ink-muted sm:text-[11px] sm:tracking-[0.14em]">
             {product.fabric}
           </p>
-          <h3 className="mt-0.5 line-clamp-2 font-display text-lg leading-snug font-medium text-ink transition group-hover:text-gold">
+          <h3 className="mt-0.5 line-clamp-2 font-display text-[15px] leading-snug font-medium text-ink transition group-hover:text-gold sm:text-lg">
             <Link href={`/products/${product.slug}`}>{product.name}</Link>
           </h3>
         </div>
 
-        <div className="mt-1 flex items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2 tabular-nums">
+        <div className="mt-1 flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
             <span className="text-sm font-semibold text-ink">
               {formatMoney(product.price, product.currency, product.currencyMinorUnit, product.locale)}
             </span>

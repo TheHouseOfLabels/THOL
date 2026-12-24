@@ -33,9 +33,9 @@ export function SizeGuideDialog() {
         onDismiss={closeSizeGuide}
         className="max-h-[88dvh]"
       >
-      <div className="flex items-center justify-between border-b border-hairline bg-surface px-6 py-4">
+      <div className="flex shrink-0 items-center justify-between border-b border-hairline bg-surface px-5 py-3.5 sm:px-6 sm:py-4">
         <div className="flex items-center gap-2.5">
-          <Ruler className="h-4 w-4 text-gold" aria-hidden="true" />
+          <Ruler className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
           <h2 id="size-guide-modal-title" className="font-display text-2xl font-medium tracking-tight">
             Atelier Size & Fit Guide
           </h2>
@@ -45,18 +45,23 @@ export function SizeGuideDialog() {
           onClick={closeSizeGuide}
           aria-label="Close size guide"
           autoFocus
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-hairline text-ink hover:bg-champagne"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-hairline text-ink hover:bg-champagne"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="space-y-5 p-6">
+      <div className="flex-1 min-h-0 space-y-5 overflow-y-auto p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:p-6">
         <p className="text-sm text-ink-secondary">
           Measurements below represent garment body sizing in inches across our Anarkali, Kurta Set, Co-ord, Dress, and Velvet silhouettes.
         </p>
 
-        <div className="overflow-x-auto rounded-xl border border-hairline bg-surface">
+        <div
+          role="region"
+          aria-label="Garment size chart"
+          tabIndex={0}
+          className="overflow-x-auto rounded-xl border border-hairline bg-surface"
+        >
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Garment measurement chart in inches</caption>
             <thead className="border-b border-hairline bg-champagne/60 text-xs uppercase tracking-wider text-ink-secondary">

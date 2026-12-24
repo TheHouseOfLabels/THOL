@@ -52,7 +52,11 @@ export default function CartPage() {
   useEffect(() => {
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      void fetchStoreProducts({ isFeatured: true, limit: 8 })
+      void fetchStoreProducts({
+        isFeatured: true,
+        country: activeMarket.countryCode,
+        limit: 8,
+      })
         .then((res) => {
           if (!cancelled) setFeatured(res.items);
         })
@@ -62,7 +66,7 @@ export default function CartPage() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [activeMarket.countryCode]);
 
   const inCartSlugs = new Set(cart.map((c) => c.slug));
   const recommended = featured
@@ -140,20 +144,20 @@ export default function CartPage() {
                     />
                   </Link>
 
-                  <div className="flex-1 space-y-1.5">
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                      <div className="min-w-0">
                         <p className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
                           SKU: {item.sku}
                         </p>
                         <Link
                           href={`/products/${item.slug}`}
-                          className="font-display text-2xl font-medium text-ink hover:text-gold"
+                          className="font-display text-xl font-medium text-ink hover:text-gold sm:text-2xl"
                         >
                           {item.name}
                         </Link>
                       </div>
-                      <p className="text-lg font-semibold text-ink tabular-nums">
+                      <p className="shrink-0 text-lg font-semibold text-ink tabular-nums">
                         {formatMoney(
                           item.price * item.quantity,
                           item.currencyCode,
@@ -206,7 +210,7 @@ export default function CartPage() {
                             void updateCartQuantity(item.id, item.quantity - 1)
                           }
                           aria-label={`Decrease quantity of ${item.name}`}
-                          className="px-3.5 py-1.5 text-sm font-semibold hover:text-gold disabled:opacity-45"
+                          className="flex h-9 w-9 items-center justify-center text-sm font-semibold hover:text-gold disabled:opacity-45"
                         >
                           −
                         </button>
@@ -220,7 +224,7 @@ export default function CartPage() {
                             void updateCartQuantity(item.id, item.quantity + 1)
                           }
                           aria-label={`Increase quantity of ${item.name}`}
-                          className="px-3.5 py-1.5 text-sm font-semibold hover:text-gold disabled:opacity-45"
+                          className="flex h-9 w-9 items-center justify-center text-sm font-semibold hover:text-gold disabled:opacity-45"
                         >
                           +
                         </button>
@@ -230,7 +234,7 @@ export default function CartPage() {
                         type="button"
                         disabled={cartLoading}
                         onClick={() => void removeFromCart(item.id)}
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-garnet"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 px-2 text-xs font-medium text-ink-muted hover:text-garnet"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Remove
@@ -282,11 +286,11 @@ export default function CartPage() {
                     value={promo}
                     onChange={(e) => setPromo(e.target.value)}
                     placeholder="Enter promo code"
-                    className="flex-1 rounded-lg border border-hairline bg-surface px-3 py-2 text-xs uppercase text-ink placeholder:normal-case placeholder:text-ink-muted"
+                    className="min-h-[42px] min-w-0 flex-1 rounded-lg border border-hairline bg-surface px-3 py-2 text-base uppercase text-ink placeholder:normal-case placeholder:text-ink-muted sm:min-h-0 sm:text-xs"
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                    className="min-h-[42px] shrink-0 rounded-lg bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold sm:min-h-0"
                   >
                     Apply
                   </button>

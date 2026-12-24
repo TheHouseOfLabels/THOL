@@ -136,7 +136,7 @@ function TrackOrderContent() {
             value={queryRef}
             onChange={(e) => setQueryRef(e.target.value)}
             placeholder="Order ref (e.g. THOL-2026-...)"
-            className="min-h-[48px] flex-1 rounded-full border border-hairline bg-surface px-5 text-sm font-medium uppercase text-ink"
+            className="min-h-[48px] min-w-0 flex-1 rounded-full border border-hairline bg-surface px-5 text-base font-medium uppercase text-ink sm:text-sm"
           />
           <label htmlFor="track-email-input" className="sr-only">
             Checkout email for verification
@@ -147,7 +147,7 @@ function TrackOrderContent() {
             value={verifyEmail}
             onChange={(e) => setVerifyEmail(e.target.value)}
             placeholder="Checkout email (if signed out)"
-            className="min-h-[48px] flex-1 rounded-full border border-hairline bg-surface px-5 text-sm text-ink"
+            className="min-h-[48px] min-w-0 flex-1 rounded-full border border-hairline bg-surface px-5 text-base text-ink sm:text-sm"
           />
           <button
             type="submit"
@@ -269,7 +269,7 @@ function TrackOrderContent() {
                     className="rounded-2xl border border-hairline bg-canvas p-5 space-y-4"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div className="grid gap-3 text-xs sm:grid-cols-4 flex-1">
+                      <div className="grid min-w-0 flex-1 gap-3 text-xs sm:grid-cols-4">
                         <div>
                           <p className="text-[10px] uppercase tracking-wider text-ink-muted">
                             Courier Company

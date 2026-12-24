@@ -108,7 +108,7 @@ export function Header() {
           }`}
         >
           <div className="min-h-0">
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-2 text-[11px] sm:px-6 lg:px-10">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-[10px] leading-snug sm:px-6 sm:py-2 sm:text-[11px] lg:px-10">
             <div className="hidden items-center gap-4 text-canvas/80 lg:flex">
               <a
                 href={BRAND_INFO.whatsappHref}
@@ -120,7 +120,7 @@ export function Header() {
               </a>
             </div>
 
-            <div className="flex flex-1 items-center justify-center gap-2 text-center tracking-[0.14em] uppercase">
+            <div className="flex flex-1 items-center justify-center gap-2 text-center tracking-[0.11em] uppercase sm:tracking-[0.14em]">
               <span className="text-canvas/85">
                 Handcrafted Couture · Tracked Dispatch from Amritsar
               </span>
@@ -149,16 +149,16 @@ export function Header() {
               : "border-hairline/80 bg-canvas/92 backdrop-blur-sm"
           }`}
         >
-          <div className="mx-auto flex h-18 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:h-20 lg:gap-4 lg:px-8 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:items-center xl:gap-6 xl:px-10">
-            {/* Mobile Hamburger & Search */}
-            <div className="flex items-center gap-2 lg:hidden">
+          <div className="mx-auto grid h-[4.25rem] max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 sm:h-18 sm:gap-3 sm:px-6 lg:h-20 lg:gap-4 lg:px-8 xl:gap-6 xl:px-10">
+            {/* Mobile Hamburger & Search (hidden search at md+ where desktop search pill is visible) */}
+            <div className="flex items-center justify-self-start gap-1.5 sm:gap-2 lg:hidden">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Open navigation menu"
                 aria-expanded={mobileOpen}
                 aria-controls="mobile-nav-drawer"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-surface text-ink"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-surface text-ink transition hover:border-obsidian"
               >
                 <Menu className="h-5 w-5" />
               </button>
@@ -166,7 +166,7 @@ export function Header() {
                 type="button"
                 onClick={openSearch}
                 aria-label="Search products"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-surface text-ink"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-surface text-ink transition hover:border-obsidian md:hidden"
               >
                 <Search className="h-4 w-4" />
               </button>
@@ -234,14 +234,14 @@ export function Header() {
             </nav>
 
             {/* Centered Royal Architectural Medallion Logo */}
-            <div className="shrink-0 xl:justify-self-center">
-              <div className="rounded-b-2xl px-1.5 py-1 xl:px-3">
-                <BrandLogo variant="dark" size="md" />
+            <div className="shrink-0 justify-self-center">
+              <div className="rounded-b-2xl px-1 py-1 sm:px-2 xl:px-3">
+                <BrandLogo variant="dark" size="md" className="h-10 sm:h-12 md:h-14" />
               </div>
             </div>
 
             {/* Right Utility Controls (Amazon-grade instant search + Wishlist + Account + Bag) */}
-            <div className="flex items-center justify-end gap-2 sm:gap-2.5 xl:justify-self-end">
+            <div className="flex items-center justify-end justify-self-end gap-1.5 sm:gap-2.5">
               {/* Desktop Search Pill */}
               <button
                 type="button"
@@ -282,7 +282,7 @@ export function Header() {
                 type="button"
                 onClick={openCart}
                 aria-label={`Shopping bag, ${cartCount} items`}
-                className="inline-flex items-center gap-2 rounded-full bg-obsidian px-3.5 py-2 text-xs font-medium text-canvas transition hover:bg-obsidian-soft sm:px-4"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-obsidian px-3 py-2 text-xs font-medium text-canvas transition hover:bg-obsidian-soft sm:gap-2 sm:px-4"
               >
                 <ShoppingBag className="h-4 w-4 text-gold-light" aria-hidden="true" />
                 <span className="tabular-nums font-semibold">{cartCount}</span>
@@ -413,7 +413,7 @@ export function Header() {
             </button>
           </div>
 
-          <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+          <div className="flex flex-1 min-h-0 flex-col gap-6 overflow-y-auto px-5 py-5">
             <div className="space-y-2">
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
                 Featured Edits
@@ -481,7 +481,7 @@ export function Header() {
             </div>
           </div>
 
-          <div className="border-t border-hairline bg-champagne/60 px-5 py-4 text-xs text-ink-secondary">
+          <div className="border-t border-hairline bg-champagne/60 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] text-xs text-ink-secondary">
             <div className="mb-3 flex items-center justify-between rounded-lg bg-obsidian px-3 py-2">
               <span className="text-[11px] font-medium uppercase tracking-wider text-canvas/80">
                 Region

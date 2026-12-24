@@ -41,18 +41,18 @@ export function StyleStoriesAndSocial() {
     <section className="border-t border-hairline bg-champagne/40 py-16 lg:py-22">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
         {/* Style Stories (Ref 4 Threadnova Style) */}
-        <div className="flex items-end justify-between border-b border-hairline pb-5">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-hairline pb-5">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">
               Editorial Journal
             </p>
-            <h2 className="mt-1 font-display text-4xl font-normal tracking-tight text-ink sm:text-5xl">
+            <h2 className="mt-1 font-display text-[clamp(2rem,8vw,3rem)] leading-[1.08] font-normal tracking-tight text-ink">
               Style Stories
             </h2>
           </div>
           <Link
             href="/collections"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink hover:text-gold"
+            className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink hover:text-gold"
           >
             Explore Edits
             <ArrowRight className="h-3.5 w-3.5" />
@@ -97,7 +97,7 @@ export function StyleStoriesAndSocial() {
                 <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                 @thehouseoflabels_byrimple
               </p>
-              <h3 className="mt-1 font-display text-3xl font-normal text-ink">
+              <h3 className="mt-1 font-display text-[clamp(1.7rem,7vw,1.95rem)] leading-tight font-normal text-ink">
                 Seen in Our Atelier Looks
               </h3>
             </div>

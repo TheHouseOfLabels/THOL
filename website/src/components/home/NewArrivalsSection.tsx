@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { Product } from "@/types/store";
+import { useMarket } from "@/context/MarketContext";
 import { fetchStoreProducts } from "@/lib/store-catalog-api";
 import { ProductCard } from "@/components/products/ProductCard";
 
@@ -21,6 +22,7 @@ export function NewArrivalsSection({
 }: {
   initialProducts?: Product[];
 }) {
+  const { activeMarket } = useMarket();
   const [activeTab, setActiveTab] = useState<string>("whats-new");
   const [items, setItems] = useState<Product[]>(initialProducts.slice(0, 8));
   const [loading, setLoading] = useState(false);
@@ -37,6 +39,7 @@ export function NewArrivalsSection({
         const res = await fetchStoreProducts({
           category: activeTab === "whats-new" ? undefined : activeTab,
           isNewArrival: activeTab === "whats-new" ? true : undefined,
+          country: activeMarket.countryCode,
           limit: 8,
           sort: "newest",
         });
@@ -59,14 +62,14 @@ export function NewArrivalsSection({
     return () => {
       cancelled = true;
     };
-  }, [activeTab, interacted]);
+  }, [activeTab, activeMarket.countryCode, interacted]);
 
   return (
     <section className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
       <div className="flex flex-col justify-between gap-6 border-b border-hairline pb-6 lg:flex-row lg:items-end">
         <div>
           <p className="font-display text-2xl italic text-gold">Women&rsquo;s</p>
-          <h2 className="mt-0.5 font-display text-4xl leading-none font-normal tracking-tight text-ink sm:text-5xl">
+          <h2 className="mt-0.5 font-display text-[clamp(2.1rem,8vw,3rem)] leading-[1.05] font-normal tracking-tight text-ink">
             New Arrivals
           </h2>
           <p className="mt-2.5 max-w-xl text-sm text-ink-secondary">
@@ -74,7 +77,7 @@ export function NewArrivalsSection({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 no-scrollbar lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:pb-0">
           {QUICK_TABS.map((tab) => (
             <button
               key={tab.slug}
@@ -84,7 +87,7 @@ export function NewArrivalsSection({
                 setActiveTab(tab.slug);
               }}
               aria-pressed={activeTab === tab.slug}
-              className={`rounded-full border px-4 py-2 text-xs font-medium tracking-wider uppercase transition ${
+              className={`shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-medium tracking-wider uppercase transition min-h-[40px] ${
                 activeTab === tab.slug
                   ? "border-obsidian bg-obsidian text-canvas"
                   : "border-hairline bg-surface text-ink-secondary hover:border-obsidian hover:text-ink"

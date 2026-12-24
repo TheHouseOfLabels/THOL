@@ -16,14 +16,14 @@ export function CraftsmanshipAndTrending({
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">
             Most Loved Silhouettes
           </p>
-          <h2 className="mt-1 font-display text-4xl font-normal tracking-tight text-ink sm:text-5xl">
+          <h2 className="mt-1 font-display text-[clamp(2rem,8vw,3rem)] leading-[1.08] font-normal tracking-tight text-ink">
             Trending <span className="italic font-normal">Now.</span>
           </h2>
         </div>
 
         <Link
           href="/collections"
-          className="inline-flex items-center gap-2 self-start rounded-full border border-hairline bg-surface px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-ink transition hover:border-obsidian sm:self-auto"
+          className="inline-flex min-h-[42px] items-center gap-2 self-start rounded-full border border-hairline bg-surface px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-ink transition hover:border-obsidian sm:self-auto"
         >
           Show All Pieces
           <ArrowRight className="h-3.5 w-3.5" />
@@ -57,7 +57,7 @@ export function CraftsmanshipAndTrending({
         <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {CRAFT_PILLARS.map((pillar) => (
             <div key={pillar.number} className="space-y-2.5">
-              <span className="font-display text-3xl font-light text-gold">
+              <span className="font-display text-3xl font-normal text-gold">
                 {pillar.number}
               </span>
               <h4 className="font-display text-xl font-medium text-ink">

@@ -16,9 +16,9 @@ export function EditorialPageShell({
 }: EditorialPageShellProps) {
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:py-16">
-      <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 text-xs text-ink-muted">
+      <nav aria-label="Breadcrumb" className="mb-6 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
         <Link href="/" className="hover:text-ink">Home</Link>
-        <ChevronRight className="h-3 w-3" />
+        <ChevronRight className="h-3 w-3 shrink-0" />
         <span className="font-medium text-ink">{title}</span>
       </nav>
 
@@ -26,7 +26,7 @@ export function EditorialPageShell({
         <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-gold">
           {eyebrow}
         </p>
-        <h1 className="mt-2 font-display text-4xl leading-tight font-normal text-ink sm:text-5xl">
+        <h1 className="mt-2 font-display text-[clamp(2rem,8vw,3rem)] leading-[1.1] font-normal text-ink">
           {title}
         </h1>
         {subtitle && (

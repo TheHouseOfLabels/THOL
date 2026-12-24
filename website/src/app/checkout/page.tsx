@@ -999,7 +999,7 @@ export default function CheckoutPage() {
           <div className="mt-6 grid gap-4 rounded-2xl border border-hairline bg-canvas p-5 text-sm sm:grid-cols-4">
             <div>
               <p className="text-xs text-ink-muted">Order Reference</p>
-              <p className="mt-0.5 font-mono font-semibold text-ink">
+              <p className="mt-0.5 break-all font-mono font-semibold text-ink">
                 {order.orderNumber}
               </p>
             </div>
@@ -1149,7 +1149,7 @@ export default function CheckoutPage() {
                     className="object-cover object-top"
                   />
                 </div>
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                   <p className="font-display text-lg font-medium text-ink">
                     {item.productName}
                   </p>
@@ -1158,7 +1158,7 @@ export default function CheckoutPage() {
                     {item.selectedColour} · HSN {item.hsnCode || "Verified"}
                   </p>
                 </div>
-                <span className="font-semibold text-ink tabular-nums">
+                <span className="shrink-0 font-semibold text-ink tabular-nums">
                   {formatOrderMinor(
                     item.lineTotalPaise,
                     order.currencyCode,
@@ -1207,7 +1207,7 @@ export default function CheckoutPage() {
               aria-labelledby="checkout-invoice-title"
               className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
             >
-              <div className="w-full max-w-lg rounded-2xl border border-hairline bg-surface p-6 text-xs shadow-2xl">
+              <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-hairline bg-surface p-5 text-xs shadow-2xl sm:p-6">
                 <div className="flex items-start justify-between border-b border-hairline pb-4">
                   <div>
                     <p
@@ -1228,7 +1228,7 @@ export default function CheckoutPage() {
                     type="button"
                     aria-label="Close invoice modal"
                     onClick={() => setInvoiceModal(null)}
-                    className="rounded p-1 hover:bg-subtle"
+                    className="rounded p-1 hover:bg-champagne"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1246,8 +1246,8 @@ export default function CheckoutPage() {
                 </div>
                 <div className="mt-4 space-y-2 border-y border-hairline py-3">
                   {invoiceModal.items.map((it, i) => (
-                    <div key={`${it.sku}-${i}`} className="flex justify-between">
-                      <span>
+                    <div key={`${it.sku}-${i}`} className="flex justify-between gap-3">
+                      <span className="min-w-0">
                         {it.productName} ({it.selectedSize}) × {it.quantity}
                         {!isExportInvoice && (
                           <>
@@ -1257,7 +1257,7 @@ export default function CheckoutPage() {
                           </>
                         )}
                       </span>
-                      <span className="font-semibold tabular-nums">
+                      <span className="shrink-0 font-semibold tabular-nums">
                         {formatOrderMinor(
                           it.lineTotalPaise,
                           invoiceModal.currencyCode,
@@ -1390,7 +1390,7 @@ export default function CheckoutPage() {
                   }}
                   onBlur={(e) => validateField("email", e.target.value)}
                   aria-invalid={Boolean(errors.email)}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
                 {errors.email && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1418,7 +1418,7 @@ export default function CheckoutPage() {
                   }}
                   onBlur={(e) => validateField("phone", e.target.value)}
                   aria-invalid={Boolean(errors.phone)}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
                 {errors.phone && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1485,7 +1485,7 @@ export default function CheckoutPage() {
                   }}
                   onBlur={(e) => validateField("fullName", e.target.value)}
                   aria-invalid={Boolean(errors.fullName)}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
                 {errors.fullName && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1505,7 +1505,7 @@ export default function CheckoutPage() {
                     setSelectedAddressId(null);
                     setAddressType(e.target.value as AddressType);
                   }}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 >
                   <option value="Home">Home</option>
                   <option value="Work">Work</option>
@@ -1533,7 +1533,7 @@ export default function CheckoutPage() {
                   }}
                   onBlur={(e) => validateField("line1", e.target.value)}
                   aria-invalid={Boolean(errors.line1)}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
                 {errors.line1 && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1558,7 +1558,7 @@ export default function CheckoutPage() {
                     setSelectedAddressId(null);
                     setLine2(e.target.value);
                   }}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
               </div>
 
@@ -1577,7 +1577,7 @@ export default function CheckoutPage() {
                     setSelectedAddressId(null);
                     setLandmark(e.target.value);
                   }}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
               </div>
 
@@ -1601,7 +1601,7 @@ export default function CheckoutPage() {
                   }}
                   onBlur={(e) => validateField("city", e.target.value)}
                   aria-invalid={Boolean(errors.city)}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
                 {errors.city && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1632,7 +1632,7 @@ export default function CheckoutPage() {
                       return next;
                     });
                   }}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 >
                   {activeMarkets.map((m) => (
                     <option key={m.countryCode} value={m.countryCode}>
@@ -1663,7 +1663,7 @@ export default function CheckoutPage() {
                     }}
                     onBlur={(e) => validateField("stateName", e.target.value)}
                     aria-invalid={Boolean(errors.stateName)}
-                    className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                    className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                   />
                   {errors.stateName && (
                     <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1693,7 +1693,7 @@ export default function CheckoutPage() {
                     }}
                     onBlur={(e) => validateField("pincode", e.target.value)}
                     aria-invalid={Boolean(errors.pincode)}
-                    className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                    className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                   />
                   {errors.pincode && (
                     <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1836,7 +1836,7 @@ export default function CheckoutPage() {
                     key={opt.id}
                     className={`flex min-w-0 items-start gap-3 rounded-xl border p-4 transition ${
                       disabled
-                        ? "cursor-not-allowed border-hairline bg-subtle/40 opacity-55"
+                        ? "cursor-not-allowed border-hairline bg-champagne/40 opacity-55"
                         : active
                           ? "cursor-pointer border-obsidian bg-champagne/50"
                           : "cursor-pointer border-hairline hover:border-ink/40"
@@ -1873,7 +1873,7 @@ export default function CheckoutPage() {
                   value={upiId}
                   onChange={(e) => setUpiId(e.target.value)}
                   placeholder="yourname@okaxis"
-                  className="mt-1.5 min-h-[44px] w-full max-w-sm rounded-lg border border-hairline bg-surface px-3 text-sm"
+                  className="mt-1.5 min-h-[44px] w-full max-w-sm rounded-lg border border-hairline bg-surface px-3 text-base sm:text-sm"
                 />
               </div>
             )}
@@ -1888,7 +1888,7 @@ export default function CheckoutPage() {
                 value={customerNotes}
                 onChange={(e) => setCustomerNotes(e.target.value)}
                 placeholder="Gift packaging note or delivery timing preference"
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
               />
             </div>
           </fieldset>
@@ -1939,7 +1939,7 @@ export default function CheckoutPage() {
                 value={promoCodeInput}
                 onChange={(e) => setPromoCodeInput(e.target.value)}
                 placeholder="Enter promo code"
-                className="min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs uppercase"
+                className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3 py-2 text-base uppercase sm:min-h-0 sm:text-xs"
               />
               <button
                 type="button"

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { minorToMajor } from "@thol/contracts";
 import { ArrowRight, Heart, ShoppingBag, Trash2 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import { useMarket } from "@/context/MarketContext";
 import { formatMoney } from "@/lib/format";
 import {
   fetchStoreProducts,
@@ -22,12 +23,17 @@ export default function WishlistPage() {
     removeWishlistItemByUuid,
   } = useStore();
 
+  const { activeMarket } = useMarket();
   const [featured, setFeatured] = useState<Product[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      void fetchStoreProducts({ isFeatured: true, limit: 8 })
+      void fetchStoreProducts({
+        isFeatured: true,
+        country: activeMarket.countryCode,
+        limit: 8,
+      })
         .then((res) => {
           if (!cancelled) setFeatured(res.items);
         })
@@ -37,7 +43,7 @@ export default function WishlistPage() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [activeMarket.countryCode]);
 
   const wishSlugs = new Set(wishlistItems.map((w) => w.slug));
   const suggestions = featured
@@ -145,7 +151,7 @@ export default function WishlistPage() {
                     </p>
                   </div>
 
-                  <div className="mt-4 flex items-center gap-2">
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       disabled={wishlistLoading || !item.purchasable}
@@ -154,7 +160,7 @@ export default function WishlistPage() {
                           variantId: item.defaultVariantId ?? undefined,
                         })
                       }
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-obsidian px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:cursor-not-allowed disabled:opacity-45"
+                      className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-full bg-obsidian px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <ShoppingBag className="h-3.5 w-3.5" />
                       {item.purchasable ? "Move to Bag" : "Unavailable"}

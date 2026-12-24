@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import { useMarket } from "@/context/MarketContext";
 import { formatMoney } from "@/lib/format";
 import { fetchStoreProducts } from "@/lib/store-catalog-api";
 import type { Product } from "@/types/store";
@@ -42,6 +43,7 @@ export function CartDrawer() {
     isWishlisted,
     toggleWishlist,
   } = useStore();
+  const { activeMarket } = useMarket();
   const formatCartMoney = (amount: number) =>
     formatMoney(amount, cartCurrencyCode, cartCurrencyMinorUnit, cartLocale);
 
@@ -67,7 +69,11 @@ export function CartDrawer() {
     if (!isCartOpen || catalogFeatured.length > 0) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      void fetchStoreProducts({ isFeatured: true, limit: 6 })
+      void fetchStoreProducts({
+        isFeatured: true,
+        country: activeMarket.countryCode,
+        limit: 6,
+      })
         .then((res) => {
           if (!cancelled) {
             setCatalogFeatured(res.items);
@@ -79,7 +85,7 @@ export function CartDrawer() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [isCartOpen, catalogFeatured.length]);
+  }, [isCartOpen, activeMarket.countryCode, catalogFeatured.length]);
 
   const inCartSlugs = new Set(cart.map((c) => c.slug));
   const recommendations = catalogFeatured
@@ -137,7 +143,7 @@ export function CartDrawer() {
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 thin-scroll">
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 thin-scroll sm:px-5">
           {hasUnavailableCartItems && cart.length > 0 && (
             <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-garnet">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -240,7 +246,7 @@ export function CartDrawer() {
                           )}
                         </div>
 
-                        <div className="mt-2.5 flex items-center justify-between">
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                           <div className="inline-flex items-center rounded-full border border-hairline bg-surface">
                             <button
                               type="button"
@@ -252,7 +258,7 @@ export function CartDrawer() {
                                 )
                               }
                               aria-label={`Decrease quantity of ${item.name}`}
-                              className="px-2.5 py-1 text-xs font-semibold hover:text-gold disabled:opacity-45"
+                              className="flex h-8 w-8 items-center justify-center text-xs font-semibold hover:text-gold disabled:opacity-45"
                             >
                               −
                             </button>
@@ -269,7 +275,7 @@ export function CartDrawer() {
                                 )
                               }
                               aria-label={`Increase quantity of ${item.name}`}
-                              className="px-2.5 py-1 text-xs font-semibold hover:text-gold disabled:opacity-45"
+                              className="flex h-8 w-8 items-center justify-center text-xs font-semibold hover:text-gold disabled:opacity-45"
                             >
                               +
                             </button>
@@ -350,11 +356,11 @@ export function CartDrawer() {
                       value={promoInput}
                       onChange={(e) => setPromoInput(e.target.value)}
                       placeholder="Enter promo code"
-                      className="flex-1 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs uppercase text-ink placeholder:normal-case placeholder:text-ink-muted"
+                      className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-base uppercase text-ink placeholder:normal-case placeholder:text-ink-muted sm:min-h-0 sm:text-xs"
                     />
                     <button
                       type="submit"
-                      className="rounded-lg bg-obsidian px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                      className="shrink-0 rounded-lg bg-obsidian px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
                     >
                       Apply
                     </button>
@@ -441,7 +447,7 @@ export function CartDrawer() {
 
         {/* Sticky Footer Summary */}
         {cart.length > 0 && (
-          <div className="border-t border-hairline bg-surface p-5">
+          <div className="shrink-0 border-t border-hairline bg-surface px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:px-5 sm:pt-5">
             <div className="space-y-1.5 text-sm">
               <div className="flex justify-between text-ink-secondary">
                 <span>Subtotal</span>
@@ -473,19 +479,19 @@ export function CartDrawer() {
               <Link
                 href="/cart"
                 onClick={closeCart}
-                className="flex items-center justify-center rounded-full border border-obsidian px-4 py-3 text-xs font-semibold uppercase tracking-wider text-ink transition hover:bg-champagne"
+                className="flex min-h-[44px] items-center justify-center rounded-full border border-obsidian px-3 py-3 text-center text-[11px] font-semibold uppercase tracking-wider text-ink transition hover:bg-champagne sm:px-4 sm:text-xs"
               >
                 View Bag
               </Link>
               {hasUnavailableCartItems ? (
-                <span className="flex cursor-not-allowed items-center justify-center gap-1.5 rounded-full bg-obsidian/40 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-canvas">
-                  Unavailable Items
+                <span className="flex min-h-[44px] cursor-not-allowed items-center justify-center gap-1.5 rounded-full bg-obsidian/40 px-3 py-3 text-center text-[11px] font-semibold uppercase tracking-wider text-canvas sm:px-4 sm:text-xs">
+                  Unavailable
                 </span>
               ) : (
                 <Link
                   href="/checkout"
                   onClick={closeCart}
-                  className="flex items-center justify-center gap-1.5 rounded-full bg-obsidian px-4 py-3 text-xs font-semibold uppercase tracking-wider text-canvas transition hover:bg-gold"
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-obsidian px-3 py-3 text-center text-[11px] font-semibold uppercase tracking-wider text-canvas transition hover:bg-gold sm:px-4 sm:text-xs"
                 >
                   Checkout
                   <ArrowRight className="h-3.5 w-3.5" />

@@ -537,9 +537,9 @@ export default function AccountPage() {
         </button>
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[260px_1fr]">
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
         {/* Sidebar Navigation */}
-        <nav aria-label="Account sections" className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible">
+        <nav aria-label="Account sections" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 no-scrollbar lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
           {tabs.map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.id;
@@ -679,7 +679,7 @@ export default function AccountPage() {
                         <div className="relative h-18 w-14 shrink-0 overflow-hidden rounded-lg bg-champagne">
                           <CatalogImage src={item.image} alt={item.name} fill sizes="56px" className="object-cover object-top" />
                         </div>
-                        <div className="flex-1">
+                        <div className="min-w-0 flex-1">
                           <Link href={`/products/${item.slug}`} className="font-display text-lg font-medium text-ink hover:text-gold">
                             {item.name}
                           </Link>
@@ -687,7 +687,7 @@ export default function AccountPage() {
                             Size: {item.size} · Color: {item.color} · Qty {item.quantity}
                           </p>
                         </div>
-                        <span className="text-sm font-semibold tabular-nums">
+                        <span className="shrink-0 text-sm font-semibold tabular-nums">
                           {formatMoney(
                             item.price * item.quantity,
                             order.currencyCode,
@@ -824,9 +824,9 @@ export default function AccountPage() {
                     </p>
                     {ret.reverseCourierName && ret.reverseTrackingNumber && (
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-canvas p-3">
-                        <span>
+                        <span className="min-w-0 break-words">
                           Reverse Courier: <strong>{ret.reverseCourierName}</strong> · AWB{" "}
-                          <span className="font-mono">{ret.reverseTrackingNumber}</span>
+                          <span className="font-mono break-all">{ret.reverseTrackingNumber}</span>
                         </span>
                         {ret.reverseTrackingUrl?.startsWith("https://") && (
                           <a
@@ -890,14 +890,14 @@ export default function AccountPage() {
                     value={supportSubject}
                     onChange={(e) => setSupportSubject(e.target.value)}
                     placeholder="Subject (e.g. Alteration or Tracking Enquiry)"
-                    className="min-h-[42px] rounded-xl border border-hairline bg-canvas px-3.5 text-sm"
+                    className="min-h-[42px] rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   />
                   <input
                     type="text"
                     value={supportOrderRef}
                     onChange={(e) => setSupportOrderRef(e.target.value)}
                     placeholder="Optional Order Ref (e.g. THOL-2026-...)"
-                    className="min-h-[42px] rounded-xl border border-hairline bg-canvas px-3.5 text-sm uppercase"
+                    className="min-h-[42px] rounded-xl border border-hairline bg-canvas px-3.5 text-base uppercase sm:text-sm"
                   />
                 </div>
                 <textarea
@@ -906,7 +906,7 @@ export default function AccountPage() {
                   value={supportMessage}
                   onChange={(e) => setSupportMessage(e.target.value)}
                   placeholder="Write your message for our Amritsar styling & concierge team..."
-                  className="w-full rounded-xl border border-hairline bg-canvas p-3.5 text-sm"
+                  className="w-full rounded-xl border border-hairline bg-canvas p-3.5 text-base sm:text-sm"
                 />
                 <button
                   type="submit"
@@ -956,7 +956,7 @@ export default function AccountPage() {
                         </div>
                       ))}
                     </div>
-                    <div className="flex gap-2 pt-2">
+                    <div className="flex min-w-0 gap-2 pt-2">
                       <input
                         type="text"
                         value={replyDrafts[thread.id] ?? ""}
@@ -967,7 +967,7 @@ export default function AccountPage() {
                           }))
                         }
                         placeholder="Reply to concierge..."
-                        className="min-h-[38px] flex-1 rounded-full border border-hairline bg-canvas px-4 text-xs"
+                        className="min-h-[40px] min-w-0 flex-1 rounded-full border border-hairline bg-canvas px-4 text-base sm:min-h-[38px] sm:text-xs"
                       />
                       <button
                         type="button"
@@ -998,7 +998,7 @@ export default function AccountPage() {
                             );
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-obsidian px-4 text-xs font-semibold text-canvas"
+                        className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full bg-obsidian px-4 text-xs font-semibold text-canvas"
                       >
                         <Send className="h-3 w-3" /> Send
                       </button>
@@ -1011,7 +1011,7 @@ export default function AccountPage() {
 
           {activeTab === "addresses" && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-display text-2xl text-ink">Saved Delivery Addresses</h2>
                 <button
                   type="button"
@@ -1044,7 +1044,7 @@ export default function AccountPage() {
                         addrDefaultsTouchedRef.current.add("recipient");
                         setNewRecipient(e.target.value);
                       }}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -1058,7 +1058,7 @@ export default function AccountPage() {
                         addrDefaultsTouchedRef.current.add("phone");
                         setNewPhone(e.target.value);
                       }}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -1067,7 +1067,7 @@ export default function AccountPage() {
                       id="addr-label"
                       value={newLabel}
                       onChange={(e) => setNewLabel(e.target.value as SavedAddress["label"])}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     >
                       <option value="Home">Home</option>
                       <option value="Work">Work</option>
@@ -1084,7 +1084,7 @@ export default function AccountPage() {
                         setNewCountryCode(e.target.value.toUpperCase());
                         setAddrError(null);
                       }}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     >
                       {activeMarkets.map((m) => (
                         <option key={m.countryCode} value={m.countryCode}>
@@ -1108,7 +1108,7 @@ export default function AccountPage() {
                         setNewPin(e.target.value);
                         if (addrError) setAddrError(null);
                       }}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -1119,7 +1119,7 @@ export default function AccountPage() {
                       required
                       value={newLine1}
                       onChange={(e) => setNewLine1(e.target.value)}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -1129,7 +1129,7 @@ export default function AccountPage() {
                       type="text"
                       value={newLine2}
                       onChange={(e) => setNewLine2(e.target.value)}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -1139,7 +1139,7 @@ export default function AccountPage() {
                       type="text"
                       value={newLandmark}
                       onChange={(e) => setNewLandmark(e.target.value)}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -1150,7 +1150,7 @@ export default function AccountPage() {
                       required
                       value={newCity}
                       onChange={(e) => setNewCity(e.target.value)}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -1161,7 +1161,7 @@ export default function AccountPage() {
                       required
                       value={newState}
                       onChange={(e) => setNewState(e.target.value)}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div className="sm:col-span-2 flex justify-end gap-2">
@@ -1254,7 +1254,7 @@ export default function AccountPage() {
                         className="object-cover object-top"
                       />
                     </div>
-                    <div className="flex flex-1 flex-col justify-between">
+                    <div className="flex min-w-0 flex-1 flex-col justify-between">
                       <div>
                         <Link href={`/products/${item.slug}`} className="line-clamp-2 font-display text-base font-medium text-ink">
                           {item.name}
@@ -1271,7 +1271,7 @@ export default function AccountPage() {
                           )}
                         </p>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="mt-2 flex flex-wrap gap-2">
                         <button
                           type="button"
                           disabled={!item.purchasable}
@@ -1313,7 +1313,7 @@ export default function AccountPage() {
                       profileTouchedRef.current.add("name");
                       setEditName(e.target.value);
                     }}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -1326,7 +1326,7 @@ export default function AccountPage() {
                       profileTouchedRef.current.add("email");
                       setEditEmail(e.target.value);
                     }}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -1339,7 +1339,7 @@ export default function AccountPage() {
                       profileTouchedRef.current.add("phone");
                       setEditPhone(e.target.value);
                     }}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -1351,7 +1351,7 @@ export default function AccountPage() {
                       profileTouchedRef.current.add("size");
                       setEditSize(e.target.value as SizeOption);
                     }}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   >
                     {(["XS", "S", "M", "L", "XL", "XXL", "3XL", "Custom Tailoring"] as SizeOption[]).map((s) => (
                       <option key={s} value={s}>{s}</option>
@@ -1387,7 +1387,7 @@ export default function AccountPage() {
                     autoComplete="current-password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -1400,7 +1400,7 @@ export default function AccountPage() {
                     autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -1413,7 +1413,7 @@ export default function AccountPage() {
                     autoComplete="new-password"
                     value={confirmNewPassword}
                     onChange={(e) => setConfirmNewPassword(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   />
                 </div>
                 <button
@@ -1553,7 +1553,7 @@ export default function AccountPage() {
                           value={deleteReason}
                           onChange={(e) => setDeleteReason(e.target.value)}
                           placeholder="Let our atelier team know why you are leaving..."
-                          className="mt-1 w-full rounded-xl border border-hairline bg-surface p-2.5 text-sm"
+                          className="mt-1 w-full rounded-xl border border-hairline bg-surface p-2.5 text-base sm:text-sm"
                         />
                       </div>
                       <div>
@@ -1568,7 +1568,7 @@ export default function AccountPage() {
                           value={deleteConfirmText}
                           onChange={(e) => setDeleteConfirmText(e.target.value)}
                           placeholder="DELETE MY ACCOUNT"
-                          className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-surface px-3.5 text-sm font-mono"
+                          className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-surface px-3.5 font-mono text-base sm:text-sm"
                         />
                       </div>
                       <button
@@ -1643,7 +1643,7 @@ export default function AccountPage() {
                   );
                 }
               }}
-              className="w-full max-w-md rounded-2xl border border-hairline bg-surface p-6 text-xs shadow-2xl space-y-4"
+              className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-hairline bg-surface p-5 text-xs shadow-2xl sm:p-6"
             >
               <div className="flex items-center justify-between border-b border-hairline pb-3">
                 <h2 id="return-modal-title" className="font-display text-xl text-ink">
@@ -1653,7 +1653,7 @@ export default function AccountPage() {
                   type="button"
                   aria-label="Close return request dialog"
                   onClick={() => setReturnTargetOrder(null)}
-                  className="rounded p-1 hover:bg-subtle"
+                  className="rounded p-1 hover:bg-champagne"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1672,7 +1672,7 @@ export default function AccountPage() {
                     const nextMax = Math.max(1, nextItem?.quantity ?? 1);
                     setReturnQuantity((prev) => Math.min(nextMax, Math.max(1, prev)));
                   }}
-                  className="mt-1 min-h-[40px] w-full rounded-xl border border-hairline bg-canvas px-3"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
                 >
                   {returnTargetOrder.items.map((it) => (
                     <option key={it.id} value={it.id}>
@@ -1690,7 +1690,7 @@ export default function AccountPage() {
                     onChange={(e) =>
                       setReturnType(e.target.value as "return" | "exchange")
                     }
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-hairline bg-canvas px-3"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
                   >
                     <option value="return">Return</option>
                     <option value="exchange">Size Exchange</option>
@@ -1717,7 +1717,7 @@ export default function AccountPage() {
                         Math.min(maxReturnQty, Math.max(1, Math.trunc(raw))),
                       );
                     }}
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-hairline bg-canvas px-3"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
                   />
                 </div>
               </div>
@@ -1732,7 +1732,7 @@ export default function AccountPage() {
                     onChange={(e) =>
                       setExchangePreferredSize(e.target.value as SizeOption)
                     }
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-hairline bg-canvas px-3"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
                   >
                     {EXCHANGE_SIZE_OPTIONS.map((sz) => (
                       <option key={sz} value={sz}>
@@ -1750,7 +1750,7 @@ export default function AccountPage() {
                   required
                   value={returnReason}
                   onChange={(e) => setReturnReason(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded-xl border border-hairline bg-canvas px-3"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
                 />
               </div>
               <div>
@@ -1762,7 +1762,7 @@ export default function AccountPage() {
                   value={returnDescription}
                   onChange={(e) => setReturnDescription(e.target.value)}
                   placeholder="Describe fit issue or condition details..."
-                  className="mt-1 w-full rounded-xl border border-hairline bg-canvas p-3"
+                  className="mt-1 w-full rounded-xl border border-hairline bg-canvas p-3 text-base sm:text-xs"
                 />
               </div>
               <div className="flex justify-end gap-2">
@@ -1799,7 +1799,7 @@ export default function AccountPage() {
             aria-labelledby="account-invoice-title"
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
           >
-            <div className="w-full max-w-lg rounded-2xl border border-hairline bg-surface p-6 text-xs shadow-2xl">
+            <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-hairline bg-surface p-5 text-xs shadow-2xl sm:p-6">
               <div className="flex items-start justify-between border-b border-hairline pb-4">
                 <div>
                   <p id="account-invoice-title" className="font-display text-xl font-semibold">
@@ -1817,7 +1817,7 @@ export default function AccountPage() {
                   type="button"
                   aria-label="Close invoice dialog"
                   onClick={() => setInvoiceModal(null)}
-                  className="rounded p-1 hover:bg-subtle"
+                  className="rounded p-1 hover:bg-champagne"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1835,8 +1835,8 @@ export default function AccountPage() {
               </div>
               <div className="mt-4 space-y-2 border-y border-hairline py-3">
                 {invoiceModal.items.map((it, i) => (
-                  <div key={`${it.sku}-${i}`} className="flex justify-between">
-                    <span>
+                  <div key={`${it.sku}-${i}`} className="flex justify-between gap-3">
+                    <span className="min-w-0">
                       {it.productName} ({it.selectedSize}) × {it.quantity}
                       {!isExportInvoice && (
                         <>
@@ -1846,7 +1846,7 @@ export default function AccountPage() {
                         </>
                       )}
                     </span>
-                    <span className="font-semibold tabular-nums">
+                    <span className="shrink-0 font-semibold tabular-nums">
                       {formatMoney(
                         minorToMajor(
                           it.lineTotalPaise,

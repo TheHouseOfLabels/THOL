@@ -57,7 +57,7 @@ export function Footer() {
   };
 
   return (
-    <footer className="relative bg-obsidian pb-20 text-canvas lg:pb-0">
+    <footer className="relative bg-obsidian pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] text-canvas lg:pb-0">
       {/* Top Newsletter Atelier Strip */}
       <div className="border-b border-white/10">
         <div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-6 px-4 py-12 sm:px-6 lg:flex-row lg:items-center lg:px-10">
@@ -96,12 +96,12 @@ export function Footer() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email address"
                     autoComplete="email"
-                    className="flex-1 rounded-full border border-white/20 bg-white/5 px-4 py-2.5 text-sm text-canvas placeholder:text-canvas/50 focus:outline-none sm:border-0 sm:bg-transparent"
+                    className="min-h-[44px] flex-1 rounded-full border border-white/20 bg-white/5 px-4 py-2.5 text-base text-canvas placeholder:text-canvas/50 focus:outline-none sm:border-0 sm:bg-transparent sm:text-sm"
                   />
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-canvas px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-obsidian transition hover:bg-gold-light disabled:opacity-60"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-canvas px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-obsidian transition hover:bg-gold-light disabled:opacity-60"
                   >
                     {submitting ? "Saving..." : "Subscribe"}
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -120,7 +120,7 @@ export function Footer() {
       </div>
 
       {/* Main Structured Columns */}
-      <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1fr_1.15fr] lg:px-10">
+      <div className="mx-auto grid max-w-[1440px] gap-8 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1fr_1.15fr] lg:gap-10 lg:px-10 lg:py-14">
         {/* Brand Monogram & Positioning */}
         <div className="space-y-4">
           <BrandLogo variant="gold" size="md" />
@@ -237,7 +237,7 @@ export function Footer() {
             </p>
             <MarketSwitcher variant="footer" />
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-wider text-canvas/60">
+          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] uppercase tracking-wider text-canvas/60">
             {paymentLabels.map((label, idx) => (
               <span key={label} className="inline-flex items-center gap-2">
                 {idx > 0 && <span>·</span>}

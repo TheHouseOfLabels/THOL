@@ -90,7 +90,11 @@ export function WelcomeInsiderModal() {
     setOpen(false);
   };
 
+  const hasPromo =
+    BRAND_INFO.promoDiscountPercent > 0 && Boolean(BRAND_INFO.promoCode.trim());
+
   const handleCopyCode = () => {
+    if (!hasPromo) return;
     navigator.clipboard?.writeText(BRAND_INFO.promoCode).catch(() => {});
     setCopiedCode(true);
     pushToast(
@@ -156,22 +160,22 @@ export function WelcomeInsiderModal() {
         }
       }}
       aria-labelledby="welcome-insider-title"
-      className="m-auto w-[min(94vw,52rem)] overflow-visible border-0 bg-transparent p-0 text-ink backdrop:bg-black/60 backdrop:backdrop-blur-[2px]"
+      className="m-auto max-h-[90dvh] w-[min(94vw,52rem)] overflow-y-auto overscroll-contain rounded-2xl border border-hairline/40 bg-transparent p-0 text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-[2px]"
     >
-      <div className="relative grid overflow-hidden rounded-sm bg-surface shadow-2xl md:grid-cols-2">
+      <div className="relative grid overflow-hidden rounded-2xl bg-surface md:grid-cols-2">
         {/* Top-right floating circular X close button */}
         <button
           type="button"
           onClick={handleClose}
           aria-label="Close welcome offer"
           autoFocus
-          className="absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-surface text-ink shadow-md transition hover:bg-champagne"
+          className="absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-surface/95 text-ink shadow-md transition hover:bg-champagne"
         >
           <X className="h-4 w-4" strokeWidth={2.2} />
         </button>
 
-        {/* Left Editorial Bridal / Promo Panel */}
-        <div className="relative flex min-h-[260px] flex-col items-center justify-between overflow-hidden bg-[#2b1d14] px-6 py-8 text-center text-canvas sm:min-h-[340px] md:min-h-[430px] md:py-10">
+        {/* Left Editorial Bridal / Atelier Panel */}
+        <div className="relative flex min-h-[190px] flex-col items-center justify-between overflow-hidden bg-[#2b1d14] px-6 py-6 text-center text-canvas sm:min-h-[260px] md:min-h-[430px] md:py-10">
           <Image
             src="/images/products/pure-silk-chanderi-anarkali-with-salwar-and-tulle-dupatta-1.jpg"
             alt="The House Of Labels festive couture"
@@ -188,38 +192,60 @@ export function WelcomeInsiderModal() {
             <BrandLogo variant="gold" size="sm" asLink={false} />
           </div>
 
-          <div className="relative z-10 my-6 space-y-2.5">
-            <p className="font-display text-2xl font-normal tracking-[0.08em] text-canvas uppercase sm:text-[1.75rem]">
-              Special Offer
-            </p>
-            <p className="font-display text-3xl leading-[1.05] font-normal tracking-[0.06em] text-gold-light uppercase sm:text-[2.35rem]">
-              Welcome Sale
-            </p>
-            <p className="pt-1 font-display text-2xl font-normal tracking-[0.05em] text-canvas sm:text-[1.7rem]">
-              UPTO {BRAND_INFO.promoDiscountPercent}% OFF
-            </p>
-            <p className="text-[11px] font-medium tracking-[0.2em] text-canvas/85 uppercase">
-              On Your First Order
-            </p>
+          <div className="relative z-10 my-4 space-y-1.5 sm:my-6 sm:space-y-2.5">
+            {hasPromo ? (
+              <>
+                <p className="font-display text-xl font-normal tracking-[0.08em] text-canvas uppercase sm:text-[1.75rem]">
+                  Special Offer
+                </p>
+                <p className="font-display text-3xl leading-[1.06] font-normal tracking-[0.06em] text-gold-light uppercase sm:text-[2.35rem]">
+                  Welcome Sale
+                </p>
+                <p className="pt-1 font-display text-2xl font-normal tracking-[0.05em] text-canvas sm:text-[1.7rem]">
+                  UPTO {BRAND_INFO.promoDiscountPercent}% OFF
+                </p>
+                <p className="text-[11px] font-medium tracking-[0.2em] text-canvas/85 uppercase">
+                  On Your First Order
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-[11px] font-semibold tracking-[0.22em] text-gold-light uppercase">
+                  Amritsar Atelier
+                </p>
+                <p className="font-display text-3xl leading-[1.08] font-normal tracking-[0.04em] text-canvas sm:text-[2.25rem]">
+                  Private Drops &amp; Bridal Previews
+                </p>
+                <p className="text-xs leading-relaxed text-canvas/85">
+                  Early invitations to seasonal launches by {BRAND_INFO.designer}.
+                </p>
+              </>
+            )}
           </div>
 
-          <button
-            type="button"
-            onClick={handleCopyCode}
-            aria-label={`Copy promo code ${BRAND_INFO.promoCode}`}
-            className="relative z-10 inline-flex items-center gap-2 rounded-md border border-[#E5C58A]/70 bg-gradient-to-r from-[#A67C3E] via-[#C9A25B] to-[#9A7135] px-5 py-2 text-xs font-semibold tracking-[0.14em] text-canvas uppercase shadow-lg transition hover:brightness-110"
-          >
-            <span>Use Code : {BRAND_INFO.promoCode}</span>
-            {copiedCode ? (
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <Copy className="h-3.5 w-3.5 opacity-90" aria-hidden="true" />
-            )}
-          </button>
+          {hasPromo ? (
+            <button
+              type="button"
+              onClick={handleCopyCode}
+              aria-label={`Copy promo code ${BRAND_INFO.promoCode}`}
+              className="relative z-10 inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#E5C58A]/70 bg-gradient-to-r from-[#A67C3E] via-[#C9A25B] to-[#9A7135] px-5 py-2 text-xs font-semibold tracking-[0.14em] text-canvas uppercase shadow-lg transition hover:brightness-110"
+            >
+              <span>Use Code : {BRAND_INFO.promoCode}</span>
+              {copiedCode ? (
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 opacity-90" aria-hidden="true" />
+              )}
+            </button>
+          ) : (
+            <p className="relative z-10 text-[11px] tracking-[0.2em] text-gold-light/90 uppercase">
+              &ldquo;{BRAND_INFO.tagline}&rdquo;
+            </p>
+          )}
         </div>
 
         {/* Right Form Panel */}
-        <div className="flex flex-col justify-center bg-surface px-7 py-9 sm:px-9 md:py-11">
+        <div className="flex flex-col justify-center bg-surface px-5 py-6 sm:px-9 sm:py-9 md:py-11">
           {subscribed ? (
             <div className="space-y-4 text-center md:text-left">
               <CheckCircle2 className="mx-auto h-10 w-10 text-emerald md:mx-0" />
@@ -230,15 +256,21 @@ export function WelcomeInsiderModal() {
                 You&rsquo;re on the list
               </h2>
               <p className="text-sm leading-relaxed text-ink-secondary">
-                Thank you for joining the Label Insider. Use code{" "}
-                <strong className="text-ink">{BRAND_INFO.promoCode}</strong> at
-                checkout when active, and watch your inbox for festive drops and
-                private previews.
+                {hasPromo ? (
+                  <>
+                    Thank you for joining the Label Insider. Use code{" "}
+                    <strong className="text-ink">{BRAND_INFO.promoCode}</strong> at
+                    checkout when active, and watch your inbox for festive drops and
+                    private previews.
+                  </>
+                ) : (
+                  "Thank you for joining the Label Insider. Watch your inbox for festive drops, private bridal previews, and curated styling notes."
+                )}
               </p>
               <button
                 type="button"
                 onClick={handleClose}
-                className="mt-2 inline-flex items-center justify-center bg-obsidian px-6 py-2.5 text-xs font-semibold tracking-wider text-canvas uppercase transition hover:bg-gold"
+                className="mt-2 inline-flex min-h-[44px] items-center justify-center rounded-full bg-obsidian px-6 py-2.5 text-xs font-semibold tracking-wider text-canvas uppercase transition hover:bg-gold"
               >
                 Start Exploring
               </button>
@@ -248,13 +280,13 @@ export function WelcomeInsiderModal() {
               <div>
                 <h2
                   id="welcome-insider-title"
-                  className="font-display text-[1.9rem] leading-tight font-normal text-ink"
+                  className="font-display text-[1.85rem] leading-[1.12] font-normal text-ink sm:text-[2.1rem]"
                 >
                   Join the Label Insider
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
                   Subscribe now to stay updated with our latest launches and
-                  exclusive offers!
+                  exclusive invitations.
                 </p>
               </div>
 
@@ -271,7 +303,7 @@ export function WelcomeInsiderModal() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email..."
-                    className="h-11 w-full border border-hairline bg-surface px-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-obsidian focus:outline-none"
+                    className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-obsidian focus:outline-none sm:text-sm"
                   />
                 </div>
 
@@ -286,15 +318,15 @@ export function WelcomeInsiderModal() {
                     autoComplete="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Enter your contact number (optional)"
-                    className="h-11 w-full border border-hairline bg-surface px-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-obsidian focus:outline-none"
+                    placeholder="Contact number (optional)"
+                    className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-obsidian focus:outline-none sm:text-sm"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="h-11 w-full bg-obsidian px-6 text-xs font-semibold tracking-wider text-canvas transition hover:bg-obsidian-soft disabled:opacity-60"
+                  className="h-11 w-full rounded-full bg-obsidian px-6 text-xs font-semibold uppercase tracking-[0.14em] text-canvas transition hover:bg-obsidian-soft disabled:opacity-60"
                 >
                   {submitting ? "Subscribing..." : "Subscribe"}
                 </button>
@@ -310,11 +342,11 @@ export function WelcomeInsiderModal() {
                 </p>
               </form>
 
-              <div className="pt-1">
+              <div className="pt-0.5 text-center md:text-left">
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="text-xs font-medium text-ink underline underline-offset-4 transition hover:text-gold"
+                  className="min-h-[36px] px-2 text-xs font-medium text-ink underline underline-offset-4 transition hover:text-gold"
                 >
                   No thanks
                 </button>

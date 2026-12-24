@@ -33,12 +33,12 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile quick navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-canvas/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(18,16,14,0.06)] backdrop-blur-md lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-canvas/95 pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-8px_24px_rgba(18,16,14,0.06)] backdrop-blur-md lg:hidden"
     >
       <div className="mx-auto grid h-16 max-w-lg grid-cols-5 items-center px-1">
         <Link
           href="/"
-          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium tracking-[0.06em] uppercase transition ${
+          className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium tracking-[0.04em] uppercase transition ${
             isHome && !isSearchOpen && !isCartOpen
               ? "text-obsidian"
               : "text-ink-muted hover:text-ink"
@@ -57,7 +57,7 @@ export function MobileBottomNav() {
 
         <Link
           href="/collections"
-          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium tracking-[0.06em] uppercase transition ${
+          className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium tracking-[0.04em] uppercase transition ${
             isShop && !isSearchOpen && !isCartOpen
               ? "text-obsidian"
               : "text-ink-muted hover:text-ink"
@@ -77,7 +77,7 @@ export function MobileBottomNav() {
         <button
           type="button"
           onClick={openSearch}
-          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium tracking-[0.06em] uppercase transition ${
+          className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium tracking-[0.04em] uppercase transition ${
             isSearchOpen ? "text-obsidian" : "text-ink-muted hover:text-ink"
           }`}
         >
@@ -93,7 +93,7 @@ export function MobileBottomNav() {
 
         <Link
           href="/wishlist"
-          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium tracking-[0.06em] uppercase transition ${
+          className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium tracking-[0.04em] uppercase transition ${
             isWishlist && !isSearchOpen && !isCartOpen
               ? "text-obsidian"
               : "text-ink-muted hover:text-ink"
@@ -107,7 +107,7 @@ export function MobileBottomNav() {
           >
             <Heart className="h-[19px] w-[19px]" strokeWidth={isWishlist ? 2.2 : 1.75} />
             {wishlist.length > 0 && (
-              <span className="absolute -right-1.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold leading-none text-obsidian">
+              <span className="absolute -right-2 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-none text-obsidian tabular-nums">
                 {wishlist.length > 9 ? "9+" : wishlist.length}
               </span>
             )}
@@ -118,7 +118,7 @@ export function MobileBottomNav() {
         <button
           type="button"
           onClick={openCart}
-          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium tracking-[0.06em] uppercase transition ${
+          className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium tracking-[0.04em] uppercase transition ${
             isCartOpen ? "text-obsidian" : "text-ink-muted hover:text-ink"
           }`}
         >
@@ -129,7 +129,7 @@ export function MobileBottomNav() {
           >
             <ShoppingBag className="h-[19px] w-[19px]" strokeWidth={isCartOpen ? 2.2 : 1.75} />
             {cartCount > 0 && (
-              <span className="absolute -right-1.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-obsidian px-1 text-[9px] font-bold leading-none text-canvas">
+              <span className="absolute -right-2 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-obsidian px-1 text-[10px] font-bold leading-none text-canvas tabular-nums">
                 {cartCount > 9 ? "9+" : cartCount}
               </span>
             )}

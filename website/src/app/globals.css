@@ -26,8 +26,19 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    scroll-padding-top: 6.5rem;
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-top: 7.5rem;
+      scroll-padding-bottom: 2rem;
+    }
   }
 
   body {
@@ -35,6 +46,23 @@
     color: var(--color-ink);
     line-height: 1.55;
     overflow-x: clip;
+    overflow-wrap: break-word;
+  }
+
+  :where(h1, h2, h3) {
+    text-wrap: balance;
+  }
+
+  :where(p, li) {
+    text-wrap: pretty;
+  }
+
+  :where(code, pre) {
+    overflow-wrap: anywhere;
+  }
+
+  .font-display {
+    font-feature-settings: "kern" 1, "liga" 1;
   }
 
   ::selection {
@@ -121,7 +149,7 @@ dialog::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
-/* Scrollbar subtlety */
+/* Subtle scrollbar and mobile scroll-edge fade affordances */
 .thin-scroll {
   scrollbar-width: thin;
   scrollbar-color: #D2C7B8 transparent;
@@ -129,6 +157,7 @@ dialog::backdrop {
 
 .no-scrollbar {
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;

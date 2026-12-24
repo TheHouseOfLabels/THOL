@@ -218,7 +218,7 @@ export function StorefrontReviewsSection({
                 aria-checked={star === rating}
                 aria-label={`Rate ${star} star${star === 1 ? "" : "s"}`}
                 onClick={() => setRating(star)}
-                className="p-0.5 text-gold transition hover:scale-110"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-gold transition hover:scale-110"
               >
                 <Star
                   className={`h-5 w-5 ${
@@ -240,7 +240,7 @@ export function StorefrontReviewsSection({
               placeholder="Review headline"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="h-10 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm"
+              className="h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-base sm:h-10 sm:text-sm"
             />
           </div>
           <div>
@@ -254,7 +254,7 @@ export function StorefrontReviewsSection({
               placeholder="Share thoughts on drape, craftsmanship, and fit..."
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-canvas p-3 text-sm"
+              className="w-full rounded-lg border border-hairline bg-canvas p-3 text-base sm:text-sm"
             />
           </div>
           <button

@@ -1,43 +1,96 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Eye, EyeOff } from "lucide-react";
-import { registerCustomerBackendApi } from "@/lib/store-commerce-api";
+import { useRouter } from "next/navigation";
+import { PHONE_REGEX } from "@thol/contracts";
+import { ArrowRight, CheckCircle2, Eye, EyeOff, RefreshCw } from "lucide-react";
+import { useStore } from "@/context/StoreContext";
+import { useMarket } from "@/context/MarketContext";
+import {
+  registerCustomerBackendApi,
+  resendVerificationBackendApi,
+} from "@/lib/store-commerce-api";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 
 export default function RegisterPage() {
+  const router = useRouter();
+  const { connectCustomerSession } = useStore();
+  const { buildMarketPath } = useMarket();
+
   const [step, setStep] = useState<"form" | "done">("form");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
+  const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [verificationRequired, setVerificationRequired] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendMessage, setResendMessage] = useState("");
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => {
+      setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
+
+  const getLoginRedirectUrl = () =>
+    typeof window !== "undefined"
+      ? `${window.location.origin}${buildMarketPath("/login")}`
+      : undefined;
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (
-      name.trim().length < 2 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-      password.length < 8
-    ) {
-      setError(
-        "Please fill your full name, valid email, and a password of at least 8 characters.",
-      );
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+    const cleanPhone = phone.trim();
+
+    if (cleanName.length < 2) {
+      setError("Please enter your full name (at least 2 characters).");
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (cleanPhone && !PHONE_REGEX.test(cleanPhone)) {
+      setError("Please enter a valid mobile number (7–20 digits, +, spaces, or hyphens).");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters long.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match. Please re-enter carefully.");
+      return;
+    }
+
     setError("");
     setSubmitting(true);
     try {
       const res = await registerCustomerBackendApi({
-        fullName: name.trim(),
-        email: email.trim(),
+        fullName: cleanName,
+        email: cleanEmail,
         password,
-        ...(phone.trim() ? { phone: phone.trim() } : {}),
+        ...(cleanPhone ? { phone: cleanPhone } : {}),
+        redirectTo: getLoginRedirectUrl(),
       });
+
+      if (res.accessToken && !res.verificationRequired) {
+        await connectCustomerSession(res.accessToken, res.email);
+        router.push(buildMarketPath("/account"));
+        return;
+      }
+
       setVerificationRequired(res.verificationRequired);
       setStep("done");
     } catch (err) {
@@ -48,6 +101,31 @@ export default function RegisterPage() {
       );
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (resending || resendCooldown > 0 || !email.trim()) return;
+    setResending(true);
+    setResendMessage("");
+    setError("");
+    try {
+      const res = await resendVerificationBackendApi({
+        email: email.trim(),
+        redirectTo: getLoginRedirectUrl(),
+      });
+      setResendMessage(
+        res.message || "A fresh verification link has been sent if your account is unverified.",
+      );
+      setResendCooldown(60);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to resend verification email right now.",
+      );
+    } finally {
+      setResending(false);
     }
   };
 
@@ -83,7 +161,7 @@ export default function RegisterPage() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
               />
             </div>
 
@@ -98,7 +176,7 @@ export default function RegisterPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
               />
             </div>
 
@@ -114,7 +192,7 @@ export default function RegisterPage() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+91 98110 42190"
-                className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink"
+                className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
               />
             </div>
 
@@ -131,24 +209,57 @@ export default function RegisterPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 pr-11 text-sm text-ink"
+                  className="min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 pr-12 text-base text-ink sm:text-sm"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPass((s) => !s)}
                   aria-pressed={showPass}
                   aria-label={showPass ? "Hide password" : "Show password"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-ink-muted hover:text-ink"
+                  className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-ink-muted hover:text-ink"
                 >
                   {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
 
+            <div>
+              <label htmlFor="reg-confirm-password" className="block text-xs font-semibold text-ink">
+                Confirm Password *
+              </label>
+              <div className="relative mt-1.5">
+                <input
+                  id="reg-confirm-password"
+                  type={showConfirmPass ? "text" : "password"}
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  aria-invalid={
+                    confirmPassword.length > 0 && confirmPassword !== password
+                  }
+                  className="min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 pr-12 text-base text-ink sm:text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPass((s) => !s)}
+                  aria-pressed={showConfirmPass}
+                  aria-label={showConfirmPass ? "Hide confirm password" : "Show confirm password"}
+                  className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-ink-muted hover:text-ink"
+                >
+                  {showConfirmPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {confirmPassword.length > 0 && confirmPassword !== password && (
+                <p className="mt-1 text-xs text-garnet">Passwords do not match.</p>
+              )}
+            </div>
+
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-55"
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-55"
             >
               {submitting ? "Creating Account..." : "Create Account"}
               <ArrowRight className="h-3.5 w-3.5" />
@@ -159,19 +270,39 @@ export default function RegisterPage() {
             <CheckCircle2 className="mx-auto h-10 w-10 text-emerald" />
             <p className="text-sm text-ink-secondary">
               {verificationRequired
-                ? `Account created for ${email}. Please confirm the verification email sent to your inbox, then sign in to sync your shopping bag and wishlist.`
+                ? `Check the inbox for ${email}. If you're new here, confirm the verification link sent to your email (and check spam/promotions), then sign in. Already have an account? Try signing in below.`
                 : `Account created for ${name}. Sign in now to connect your session and merge any items in your bag.`}
             </p>
+            {resendMessage && (
+              <p role="status" className="rounded-xl bg-emerald/10 px-3.5 py-2 text-xs text-emerald">
+                {resendMessage}
+              </p>
+            )}
             <div className="flex flex-col gap-2.5 pt-2">
               <Link
                 href="/login"
-                className="rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                className="flex min-h-[44px] items-center justify-center rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
               >
                 Continue to Sign In
               </Link>
+              {verificationRequired && (
+                <button
+                  type="button"
+                  disabled={resending || resendCooldown > 0}
+                  onClick={() => void handleResendVerification()}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-hairline bg-surface py-3 text-xs font-semibold uppercase tracking-wider text-ink hover:border-obsidian disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${resending ? "animate-spin" : ""}`} />
+                  {resending
+                    ? "Sending..."
+                    : resendCooldown > 0
+                      ? `Resend Link in ${resendCooldown}s`
+                      : "Resend Verification Email"}
+                </button>
+              )}
               <Link
                 href="/collections"
-                className="rounded-full border border-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-champagne"
+                className="flex min-h-[44px] items-center justify-center rounded-full border border-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-champagne"
               >
                 Explore Couture
               </Link>

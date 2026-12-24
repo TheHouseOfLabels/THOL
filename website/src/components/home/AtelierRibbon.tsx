@@ -7,7 +7,7 @@ const ITEMS = [
   "PURE RAW SILK SAREES",
   "CHANDERI & TULLE ANARKALIS",
   "AMRITSAR ATELIER CRAFTSMANSHIP",
-  "WELCOME OFFER — 5% OFF CODE: THOLRB",
+  "INSURED TRACKED DISPATCH FROM AMRITSAR",
   "VELVET WINTER HEIRLOOMS",
   "CUSTOM TAILORING AVAILABLE",
 ];
@@ -39,7 +39,7 @@ export function AtelierRibbon() {
           type="button"
           onClick={() => setPaused((p) => !p)}
           aria-label={paused ? "Play atelier highlights ticker" : "Pause atelier highlights ticker"}
-          className="z-10 flex h-full shrink-0 items-center gap-1.5 border-l border-white/10 bg-obsidian px-3.5 py-3 text-[10px] font-semibold uppercase tracking-wider text-canvas/80 hover:text-gold-light"
+          className="z-10 flex min-h-[44px] shrink-0 items-center gap-1.5 border-l border-white/10 bg-obsidian px-3.5 text-[11px] font-semibold uppercase tracking-wider text-canvas/80 hover:text-gold-light"
         >
           {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
           <span className="hidden sm:inline">{paused ? "Play" : "Pause"}</span>

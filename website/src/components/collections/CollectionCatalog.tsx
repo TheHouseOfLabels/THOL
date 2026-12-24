@@ -265,13 +265,13 @@ export function CollectionCatalog({
             <span>Category</span>
             <ChevronDown className="h-3.5 w-3.5 text-ink-muted transition group-open:rotate-180" />
           </summary>
-          <div className="mt-3 max-h-56 space-y-2 overflow-y-auto pr-1 thin-scroll">
+          <div className="mt-3 max-h-56 space-y-1 overflow-y-auto pr-1 thin-scroll">
             {categories.slice(0, 12).map((cat) => {
               const checked = selectedCategories.includes(cat.slug);
               return (
                 <label
                   key={cat.slug}
-                  className="flex cursor-pointer items-center gap-2.5 text-xs text-ink-secondary hover:text-ink"
+                  className="flex min-h-[34px] cursor-pointer items-center gap-2.5 py-0.5 text-xs text-ink-secondary hover:text-ink"
                 >
                   <input
                     type="checkbox"
@@ -299,11 +299,11 @@ export function CollectionCatalog({
             <span>Price Range</span>
             <ChevronDown className="h-3.5 w-3.5 text-ink-muted transition group-open:rotate-180" />
           </summary>
-          <div className="mt-3 space-y-2">
+          <div className="mt-3 space-y-1">
             {PRICE_RANGES.map((r) => (
               <label
                 key={r.id}
-                className="flex cursor-pointer items-center gap-2.5 text-xs text-ink-secondary hover:text-ink"
+                className="flex min-h-[34px] cursor-pointer items-center gap-2.5 py-0.5 text-xs text-ink-secondary hover:text-ink"
               >
                 <input
                   type="radio"
@@ -398,13 +398,13 @@ export function CollectionCatalog({
             <span>Fabric &amp; Craft</span>
             <ChevronDown className="h-3.5 w-3.5 text-ink-muted transition group-open:rotate-180" />
           </summary>
-          <div className="mt-3 space-y-2">
+          <div className="mt-3 space-y-1">
             {allFabrics.map((fab) => {
               const checked = selectedFabric === fab;
               return (
                 <label
                   key={fab}
-                  className="flex cursor-pointer items-center gap-2.5 text-xs text-ink-secondary hover:text-ink"
+                  className="flex min-h-[34px] cursor-pointer items-center gap-2.5 py-0.5 text-xs text-ink-secondary hover:text-ink"
                 >
                   <input
                     type="checkbox"
@@ -446,7 +446,7 @@ export function CollectionCatalog({
       {/* Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
-        className="mb-5 flex items-center gap-2 text-xs text-ink-muted"
+        className="mb-5 flex flex-wrap items-center gap-2 text-xs text-ink-muted"
       >
         <Link href="/" className="hover:text-ink">
           Home
@@ -465,12 +465,12 @@ export function CollectionCatalog({
 
       {/* Collection Editorial Banner */}
       <div className="relative overflow-hidden rounded-2xl border border-hairline bg-champagne/65">
-        <div className="grid items-center gap-6 p-6 sm:p-8 lg:grid-cols-[1.35fr_0.65fr] lg:p-10">
-          <div className="space-y-3">
+        <div className="grid items-center gap-6 p-5 sm:p-8 lg:grid-cols-[minmax(0,1.35fr)_0.65fr] lg:p-10">
+          <div className="min-w-0 space-y-3">
             <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-gold">
               The House Of Labels · Curated Catalogue
             </p>
-            <h1 className="font-display text-4xl leading-tight font-normal text-ink sm:text-5xl">
+            <h1 className="break-words font-display text-[clamp(2rem,8vw,3rem)] leading-[1.08] font-normal text-ink">
               {initialQuery
                 ? `Search: "${initialQuery}"`
                 : activeCategory
@@ -498,7 +498,7 @@ export function CollectionCatalog({
       </div>
 
       {/* Inline Quick-Switch Collection Pills */}
-      <div className="mt-6 flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+      <div className="-mx-4 mt-6 flex items-center gap-2 overflow-x-auto px-4 pb-2 no-scrollbar sm:mx-0 sm:px-0">
         <Link
           href="/collections"
           className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-medium transition ${
@@ -559,7 +559,7 @@ export function CollectionCatalog({
               <button
                 type="button"
                 onClick={() => setMobileFilterOpen(true)}
-                className="inline-flex items-center gap-2 rounded-full border border-obsidian bg-surface px-4 py-2 text-xs font-semibold uppercase tracking-wider text-ink lg:hidden"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-obsidian bg-surface px-4 py-2 text-xs font-semibold uppercase tracking-wider text-ink lg:hidden"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 Filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ""}
@@ -617,7 +617,7 @@ export function CollectionCatalog({
                     markInteracted();
                     setSortBy(e.target.value as SortOption);
                   }}
-                  className="rounded-full border border-hairline bg-surface px-4 py-2 text-xs font-medium text-ink focus:border-obsidian"
+                  className="min-h-[40px] max-w-full rounded-full border border-hairline bg-surface px-4 py-2 text-base font-medium text-ink focus:border-obsidian sm:text-xs"
                 >
                   <option value="featured">Sort: Curated Featured</option>
                   <option value="newest">Sort: Newest Arrivals</option>
@@ -722,12 +722,12 @@ export function CollectionCatalog({
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto p-5">{renderFilterControls("mobile")}</div>
-          <div className="border-t border-hairline bg-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="flex-1 min-h-0 overflow-y-auto p-5">{renderFilterControls("mobile")}</div>
+          <div className="shrink-0 border-t border-hairline bg-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
             <button
               type="button"
               onClick={() => setMobileFilterOpen(false)}
-              className="w-full rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas"
+              className="min-h-[44px] w-full rounded-full bg-obsidian py-3 text-xs font-semibold uppercase tracking-wider text-canvas"
             >
               Show {totalCount} Pieces
             </button>

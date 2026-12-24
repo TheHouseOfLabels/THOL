@@ -418,10 +418,11 @@ export class AuthService {
   }
 
   async registerCustomer(input: CustomerRegisterInput) {
+    const normalizedEmail = input.email.trim().toLowerCase();
     const safeRedirectTo = this.assertAllowedRedirectTo(input.redirectTo);
     const supabase = this.getAnonSupabaseClient();
     const { data, error } = await supabase.auth.signUp({
-      email: input.email.toLowerCase(),
+      email: normalizedEmail,
       password: input.password,
       options: {
         emailRedirectTo: safeRedirectTo,
@@ -443,13 +444,25 @@ export class AuthService {
       });
     }
 
+    // Supabase returns a synthetic user with empty `identities` when email confirmation
+    // is enabled and the email already exists. Do NOT insert orphan profile/customer rows
+    // or send a duplicate welcome email — return a neutral verification response instead.
+    if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      this.logger.log("Skipped duplicate customer registration (existing account)");
+      return {
+        userId: "",
+        email: normalizedEmail,
+        verificationRequired: true,
+      };
+    }
+
     let welcomeEmailId: string | null = null;
     await this.dbService.withTransaction(async (tx) => {
       await tx
         .insert(userProfiles)
         .values({
           id: data.user!.id,
-          email: input.email.toLowerCase(),
+          email: normalizedEmail,
           fullName: input.fullName,
           phone: input.phone ?? null,
           emailVerified: Boolean(data.user?.email_confirmed_at),
@@ -469,7 +482,7 @@ export class AuthService {
         idempotencyKey: `auth:welcome:${data.user!.id}`,
         templateKey: "welcome_registered",
         category: "transactional",
-        recipientEmail: input.email.toLowerCase(),
+        recipientEmail: normalizedEmail,
         recipientName: input.fullName,
         customerId: custRow?.id ?? null,
         variables: {
@@ -480,10 +493,19 @@ export class AuthService {
 
     await this.notificationsService.dispatchOutboxAfterCommit([welcomeEmailId]);
 
+    const verificationRequired = !data.user.email_confirmed_at;
     return {
       userId: data.user.id,
-      email: data.user.email ?? input.email.toLowerCase(),
-      verificationRequired: !data.user.email_confirmed_at,
+      email: data.user.email ?? normalizedEmail,
+      verificationRequired,
+      ...(data.session
+        ? {
+            accessToken: data.session.access_token,
+            refreshToken: data.session.refresh_token,
+            expiresAt: data.session.expires_at ?? null,
+            tokenType: data.session.token_type,
+          }
+        : {}),
     };
   }
 

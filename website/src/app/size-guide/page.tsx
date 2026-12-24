@@ -15,7 +15,12 @@ export default function SizeGuidePage() {
       title="Size & Fit Guide"
       subtitle="All garment measurements are listed in inches. Need custom adjustments? Select Custom Tailoring on any eligible piece."
     >
-      <div className="overflow-x-auto rounded-2xl border border-hairline bg-surface">
+      <div
+        role="region"
+        aria-label="Garment size chart"
+        tabIndex={0}
+        className="overflow-x-auto rounded-2xl border border-hairline bg-surface"
+      >
         <table className="w-full text-left text-sm">
           <caption className="sr-only">The House Of Labels size chart in inches</caption>
           <thead className="border-b border-hairline bg-champagne/60 text-xs uppercase tracking-wider text-ink-secondary">
