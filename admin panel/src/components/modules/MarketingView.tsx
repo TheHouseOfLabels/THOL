@@ -568,6 +568,7 @@ export function MarketingView() {
           ) : tab === "campaigns" ? (
             <LiveEmailCampaignsPanel
               canCreate={canCreate}
+              canEdit={canEdit}
               canPublish={canPublish}
               pushToast={pushToast}
               createOpen={campaignCreateOpen}

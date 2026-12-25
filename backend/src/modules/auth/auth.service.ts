@@ -477,6 +477,7 @@ export class AuthService {
           fullName: input.fullName,
           phone: input.phone ?? null,
           emailVerified: Boolean(data.user?.email_confirmed_at),
+          marketingEmailOptIn: Boolean(input.marketingEmailOptIn),
         })
         .onConflictDoNothing();
 

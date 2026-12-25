@@ -143,6 +143,7 @@ export interface CampaignPreviewDto {
   text: string;
   eligibleRecipientsCount: number;
   skippedSuppressedCount: number;
+  skippedReasons?: Record<string, number>;
 }
 
 export const AdminNewsletterLeadsQuerySchema = z.object({

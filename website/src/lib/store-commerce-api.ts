@@ -358,6 +358,7 @@ export async function registerCustomerBackendApi(input: {
   password: string;
   fullName: string;
   phone?: string;
+  marketingEmailOptIn?: boolean;
   redirectTo?: string;
 }) {
   return storeApiRequest<{

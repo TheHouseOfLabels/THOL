@@ -134,6 +134,16 @@ export class AdminMarketingController {
     return this.marketingService.updateCampaign(actor, campaignId, input);
   }
 
+  @Delete("campaigns/:campaignId")
+  @RequirePermission("marketing", "edit")
+  @ApiOperation({ summary: "Delete a draft, paused, cancelled, or failed marketing campaign" })
+  deleteCampaign(
+    @CurrentActor() actor: AuthenticatedActorDto,
+    @Param("campaignId", new ParseUUIDPipe()) campaignId: string,
+  ) {
+    return this.marketingService.deleteCampaign(actor, campaignId);
+  }
+
   @Get("campaigns/:campaignId/preview")
   @RequirePermission("marketing", "view")
   previewCampaign(

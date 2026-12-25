@@ -282,6 +282,68 @@ export class MarketingService {
     return mapCampaignDto(updated!);
   }
 
+  async deleteCampaign(
+    actor: AuthenticatedActorDto,
+    campaignId: string,
+  ): Promise<{ deleted: true; id: string }> {
+    const [existing] = await this.dbService.db
+      .select({
+        id: marketingCampaigns.id,
+        campaignCode: marketingCampaigns.campaignCode,
+        status: marketingCampaigns.status,
+      })
+      .from(marketingCampaigns)
+      .where(eq(marketingCampaigns.id, campaignId))
+      .limit(1);
+
+    if (!existing) {
+      throw new NotFoundException({
+        code: "NOT_FOUND",
+        message: "Marketing campaign not found",
+      });
+    }
+
+    const deletableStatuses = ["draft", "paused", "cancelled", "failed"];
+    if (!deletableStatuses.includes(existing.status)) {
+      throw new ConflictException({
+        code: "CAMPAIGN_LOCKED",
+        message: `Campaigns in '${existing.status}' status cannot be deleted`,
+      });
+    }
+
+    const [removed] = await this.dbService.db
+      .delete(marketingCampaigns)
+      .where(
+        and(
+          eq(marketingCampaigns.id, campaignId),
+          inArray(marketingCampaigns.status, [
+            "draft",
+            "paused",
+            "cancelled",
+            "failed",
+          ]),
+        ),
+      )
+      .returning({ id: marketingCampaigns.id });
+
+    if (!removed) {
+      throw new ConflictException({
+        code: "CAMPAIGN_LOCKED",
+        message: "Campaign status changed before deletion could complete",
+      });
+    }
+
+    await this.auditService.record({
+      actor,
+      action: "marketing.campaign.deleted",
+      entityType: "marketing_campaign",
+      entityId: campaignId,
+      summary: `Deleted campaign ${existing.campaignCode} (${existing.status})`,
+    });
+
+    return { deleted: true, id: removed.id };
+  }
+
   private async resolveCandidateAudience(
     campaign: typeof marketingCampaigns.$inferSelect,
   ): Promise<{
@@ -301,10 +363,60 @@ export class MarketingService {
   }> {
     const candidates = new Map<
       string,
-      { email: string; name: string | null; customerId: string | null; userId: string | null }
+      {
+        email: string;
+        name: string | null;
+        customerId: string | null;
+        userId: string | null;
+        fromNewsletterLead?: boolean;
+      }
     >();
 
-    if (campaign.targetSegmentSlug) {
+    const loadNewsletterLeads = async () => {
+      const leadRows = await this.dbService.db
+        .select({
+          email: newsletterLeads.email,
+          fullName: newsletterLeads.fullName,
+        })
+        .from(newsletterLeads)
+        .where(eq(newsletterLeads.consentPromotionalEmail, true));
+
+      for (const lead of leadRows) {
+        const em = lead.email.trim().toLowerCase();
+        if (!em) continue;
+        const existing = candidates.get(em);
+        if (existing) {
+          existing.fromNewsletterLead = true;
+          if (!existing.name && lead.fullName) existing.name = lead.fullName;
+        } else {
+          candidates.set(em, {
+            email: em,
+            name: lead.fullName,
+            customerId: null,
+            userId: null,
+            fromNewsletterLead: true,
+          });
+        }
+      }
+    };
+
+    if (campaign.targetSegmentSlug === "newsletter_leads") {
+      await loadNewsletterLeads();
+    } else if (campaign.targetSegmentSlug === "all_opted_in") {
+      const segRows = await this.crmService.resolveSegmentRuleRecipients(
+        "marketing_subscribers",
+      );
+      for (const r of segRows) {
+        const em = r.email.trim().toLowerCase();
+        candidates.set(em, {
+          email: em,
+          name: r.fullName,
+          customerId: r.customerId,
+          userId: r.userId,
+        });
+      }
+      await loadNewsletterLeads();
+    } else if (campaign.targetSegmentSlug) {
       const segRows = await this.crmService.resolveSegmentRuleRecipients(
         campaign.targetSegmentSlug,
       );
@@ -416,7 +528,7 @@ export class MarketingService {
         });
         continue;
       }
-      if (!profile || !profile.marketingEmailOptIn) {
+      if (!c.fromNewsletterLead && (!profile || !profile.marketingEmailOptIn)) {
         skipped.push({
           ...c,
           name: mergedName,
@@ -426,8 +538,9 @@ export class MarketingService {
         continue;
       }
       eligible.push({
-        ...c,
+        email: c.email,
         name: mergedName,
+        customerId: c.customerId,
         userId: mergedUserId,
       });
     }
@@ -449,6 +562,11 @@ export class MarketingService {
     }
 
     const audience = await this.resolveCandidateAudience(campaign);
+    const skippedReasons: Record<string, number> = {};
+    for (const sk of audience.skipped) {
+      skippedReasons[sk.reason] = (skippedReasons[sk.reason] ?? 0) + 1;
+    }
+
     const baseUrl = this.configService.get("STOREFRONT_PUBLIC_URL", {
       infer: true,
     });
@@ -472,6 +590,7 @@ export class MarketingService {
       text: rendered.text,
       eligibleRecipientsCount: audience.eligible.length,
       skippedSuppressedCount: audience.skipped.length,
+      skippedReasons,
     };
   }
 

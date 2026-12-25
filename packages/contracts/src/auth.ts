@@ -20,6 +20,7 @@ export const customerRegisterSchema = z.object({
     .trim()
     .regex(PHONE_REGEX, "Valid contact phone number required")
     .optional(),
+  marketingEmailOptIn: z.boolean().optional(),
   redirectTo: z
     .string()
     .trim()

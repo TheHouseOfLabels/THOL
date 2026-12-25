@@ -26,6 +26,7 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
+  const [marketingEmailOptIn, setMarketingEmailOptIn] = useState(false);
   const [verificationRequired, setVerificationRequired] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -82,6 +83,7 @@ export default function RegisterPage() {
         email: cleanEmail,
         password,
         ...(cleanPhone ? { phone: cleanPhone } : {}),
+        marketingEmailOptIn,
         redirectTo: getLoginRedirectUrl(),
       });
 
@@ -161,7 +163,7 @@ export default function RegisterPage() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
               />
             </div>
 
@@ -176,7 +178,7 @@ export default function RegisterPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
               />
             </div>
 
@@ -192,7 +194,7 @@ export default function RegisterPage() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+91 98110 42190"
-                className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
               />
             </div>
 
@@ -209,7 +211,7 @@ export default function RegisterPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 pr-12 text-base text-ink sm:text-sm"
+                  className="min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 pr-12 text-base text-ink sm:text-sm"
                 />
                 <button
                   type="button"
@@ -239,7 +241,7 @@ export default function RegisterPage() {
                   aria-invalid={
                     confirmPassword.length > 0 && confirmPassword !== password
                   }
-                  className="min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 pr-12 text-base text-ink sm:text-sm"
+                  className="min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 pr-12 text-base text-ink sm:text-sm"
                 />
                 <button
                   type="button"
@@ -255,6 +257,22 @@ export default function RegisterPage() {
                 <p className="mt-1 text-xs text-garnet">Passwords do not match.</p>
               )}
             </div>
+
+            <label
+              htmlFor="reg-marketing-opt-in"
+              className="flex cursor-pointer items-start gap-2.5 rounded-md border border-hairline bg-canvas px-3 py-2.5 text-xs leading-relaxed text-ink-secondary"
+            >
+              <input
+                id="reg-marketing-opt-in"
+                type="checkbox"
+                checked={marketingEmailOptIn}
+                onChange={(e) => setMarketingEmailOptIn(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-hairline accent-obsidian"
+              />
+              <span>
+                Send me updates on new arrivals, festive launches, and offers (optional — unsubscribe anytime).
+              </span>
+            </label>
 
             <button
               type="submit"

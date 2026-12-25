@@ -487,6 +487,17 @@ export async function updateAdminCampaignApi(
   return res.data;
 }
 
+export async function deleteAdminCampaignApi(
+  campaignId: string,
+): Promise<{ deleted: true; id: string }> {
+  const res = await adminApiRequest<
+    ApiSuccessEnvelope<{ deleted: true; id: string }>
+  >(`/admin/marketing/campaigns/${encodeURIComponent(campaignId)}`, {
+    method: "DELETE",
+  });
+  return res.data;
+}
+
 export async function previewAdminCampaignApi(
   campaignId: string,
 ): Promise<CampaignPreviewDto> {
