@@ -57,7 +57,6 @@ export const BRAND_INFO = {
   hoursSunday: "12:00 PM – 5:00 PM (Sunday)",
   mapsUrl: "https://maps.app.goo.gl/Lv3RCP1UXeFFXaJW9",
   googleBusinessUrl: "https://share.google/7Zy5pfatPjyjUau6c",
-  returnWindowDays: 3,
 } as const;
 
 export const SIZE_GUIDE_ROWS = [

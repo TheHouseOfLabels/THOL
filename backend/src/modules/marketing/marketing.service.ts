@@ -337,7 +337,12 @@ export class MarketingService {
       this.dbService.db
         .select()
         .from(emailSuppressions)
-        .where(inArray(emailSuppressions.email, emails)),
+        .where(
+          sql`LOWER(${emailSuppressions.email}) IN (${sql.join(
+            emails.map((e) => sql`${e}`),
+            sql`, `,
+          )})`,
+        ),
       this.dbService.db
         .select({
           userId: userProfiles.id,
@@ -349,7 +354,12 @@ export class MarketingService {
           emailSuppressionReason: userProfiles.emailSuppressionReason,
         })
         .from(userProfiles)
-        .where(inArray(userProfiles.email, emails)),
+        .where(
+          sql`LOWER(${userProfiles.email}) IN (${sql.join(
+            emails.map((e) => sql`${e}`),
+            sql`, `,
+          )})`,
+        ),
     ]);
 
     const suppressedMap = new Map(
@@ -828,7 +838,7 @@ export class MarketingService {
               .where(
                 and(
                   eq(campaignRecipients.campaignId, campaignId),
-                  eq(campaignRecipients.recipientEmail, el.email),
+                  sql`LOWER(${campaignRecipients.recipientEmail}) = ${el.email}`,
                 ),
               )
               .limit(1)

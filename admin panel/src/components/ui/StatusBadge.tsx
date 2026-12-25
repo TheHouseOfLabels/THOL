@@ -10,8 +10,15 @@ const TONE_CLASSES: Record<BadgeTone, string> = {
 };
 
 const AUTO_TONE_MAP: Array<[string[], BadgeTone]> = [
+  [["not dispatched"], "neutral"],
+  [["partially refunded"], "warning"],
+  [["returned to origin", "bounced", "suppressed"], "danger"],
   [
     [
+      "successful",
+      "fulfilled",
+      "processed",
+      "sent",
       "active",
       "paid",
       "captured",
@@ -31,6 +38,7 @@ const AUTO_TONE_MAP: Array<[string[], BadgeTone]> = [
   [
     [
       "pending",
+      "queued",
       "low",
       "processing",
       "packed",
@@ -49,7 +57,10 @@ const AUTO_TONE_MAP: Array<[string[], BadgeTone]> = [
     ["failed", "cancelled", "rejected", "out of stock", "out_of_stock", "damaged", "rto", "inactive"],
     "danger",
   ],
-  [["new", "shipped", "in transit", "in_transit", "open", "dispatched"], "info"],
+  [
+    ["new", "shipped", "in transit", "in_transit", "out for delivery", "open", "dispatched"],
+    "info",
+  ],
   [["draft", "archived", "hidden", "unassigned", "closed"], "neutral"],
 ];
 

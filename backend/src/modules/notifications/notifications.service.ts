@@ -18,7 +18,7 @@ import type {
   NotificationChannelPolicyDto,
 } from "@thol/contracts";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { Resend } from "resend";
 import type { BackendEnv } from "../../config/env.schema";
 import { DatabaseService, type DrizzleDb } from "../../database/database.service";
@@ -747,43 +747,75 @@ export class NotificationsService {
 
       if (emailRow) {
         const lowerEmail = emailRow.recipientEmail.trim().toLowerCase();
+        const bounceObj =
+          typeof data.bounce === "object" && data.bounce !== null
+            ? (data.bounce as Record<string, unknown>)
+            : null;
+        const bounceType =
+          typeof bounceObj?.type === "string"
+            ? bounceObj.type.trim().toLowerCase()
+            : "";
+        const isPermanentBounce =
+          bounceType === "permanent" ||
+          bounceType === "hard" ||
+          bounceType === "hard_bounce";
+        const isTransientBounce =
+          bounceType === "transient" ||
+          bounceType === "soft" ||
+          bounceType === "soft_bounce";
+
         if (eventType === "email.delivered") {
           await tx
             .update(emailEvents)
             .set({ status: "delivered", deliveredAt: now, updatedAt: now })
-            .where(eq(emailEvents.id, emailRow.id));
+            .where(
+              and(
+                eq(emailEvents.id, emailRow.id),
+                notInArray(emailEvents.status, ["bounced", "complained"]),
+              ),
+            );
         } else if (eventType === "email.bounced") {
+          const shouldSuppress =
+            !isTransientBounce &&
+            (emailRow.templateKey !== "account_security" || isPermanentBounce);
+
           await tx
             .update(emailEvents)
             .set({
               status: "bounced",
               bouncedAt: now,
-              lastError: "Hard bounce reported by Resend webhook",
+              lastError: isTransientBounce
+                ? "Transient/soft bounce reported by Resend webhook"
+                : shouldSuppress
+                  ? "Hard bounce reported by Resend webhook"
+                  : "Bounce reported for account security email (recipient not permanently suppressed)",
               updatedAt: now,
             })
             .where(eq(emailEvents.id, emailRow.id));
 
-          await tx
-            .insert(emailSuppressions)
-            .values({
-              email: lowerEmail,
-              reason: "hard_bounce",
-              source: "resend_webhook",
-              customerId: emailRow.customerId,
-            })
-            .onConflictDoUpdate({
-              target: emailSuppressions.email,
-              set: { reason: "hard_bounce", source: "resend_webhook" },
-            });
+          if (shouldSuppress) {
+            await tx
+              .insert(emailSuppressions)
+              .values({
+                email: lowerEmail,
+                reason: "hard_bounce",
+                source: "resend_webhook",
+                customerId: emailRow.customerId,
+              })
+              .onConflictDoUpdate({
+                target: emailSuppressions.email,
+                set: { reason: "hard_bounce", source: "resend_webhook" },
+              });
 
-          await tx
-            .update(userProfiles)
-            .set({
-              emailSuppressed: true,
-              emailSuppressionReason: "hard_bounce",
-              updatedAt: now,
-            })
-            .where(sql`LOWER(${userProfiles.email}) = ${lowerEmail}`);
+            await tx
+              .update(userProfiles)
+              .set({
+                emailSuppressed: true,
+                emailSuppressionReason: "hard_bounce",
+                updatedAt: now,
+              })
+              .where(sql`LOWER(${userProfiles.email}) = ${lowerEmail}`);
+          }
         } else if (eventType === "email.complained") {
           await tx
             .update(emailEvents)
@@ -868,30 +900,45 @@ export class NotificationsService {
               .set({ clickedAt: campRec.clickedAt ?? now, updatedAt: now })
               .where(eq(campaignRecipients.id, campRec.id));
           } else if (mappedEv === "bounced") {
+            const campBounceObj =
+              typeof data.bounce === "object" && data.bounce !== null
+                ? (data.bounce as Record<string, unknown>)
+                : null;
+            const campBounceType =
+              typeof campBounceObj?.type === "string"
+                ? campBounceObj.type.trim().toLowerCase()
+                : "";
+            const isCampTransientBounce =
+              campBounceType === "transient" ||
+              campBounceType === "soft" ||
+              campBounceType === "soft_bounce";
+
             await tx
               .update(campaignRecipients)
               .set({ status: "bounced", bouncedAt: now, updatedAt: now })
               .where(eq(campaignRecipients.id, campRec.id));
-            await tx
-              .insert(emailSuppressions)
-              .values({
-                email: lowerCampEmail,
-                reason: "hard_bounce",
-                source: "resend_webhook",
-                customerId: campRec.customerId,
-              })
-              .onConflictDoUpdate({
-                target: emailSuppressions.email,
-                set: { reason: "hard_bounce", source: "resend_webhook" },
-              });
-            await tx
-              .update(userProfiles)
-              .set({
-                emailSuppressed: true,
-                emailSuppressionReason: "hard_bounce",
-                updatedAt: now,
-              })
-              .where(sql`LOWER(${userProfiles.email}) = ${lowerCampEmail}`);
+            if (!isCampTransientBounce) {
+              await tx
+                .insert(emailSuppressions)
+                .values({
+                  email: lowerCampEmail,
+                  reason: "hard_bounce",
+                  source: "resend_webhook",
+                  customerId: campRec.customerId,
+                })
+                .onConflictDoUpdate({
+                  target: emailSuppressions.email,
+                  set: { reason: "hard_bounce", source: "resend_webhook" },
+                });
+              await tx
+                .update(userProfiles)
+                .set({
+                  emailSuppressed: true,
+                  emailSuppressionReason: "hard_bounce",
+                  updatedAt: now,
+                })
+                .where(sql`LOWER(${userProfiles.email}) = ${lowerCampEmail}`);
+            }
           } else if (mappedEv === "complained") {
             await tx
               .update(campaignRecipients)
@@ -1166,6 +1213,13 @@ export class NotificationsService {
         throw new BadRequestException({
           code: "EMAIL_SUPPRESSED",
           message: "Suppressed recipient emails cannot be resent automatically",
+        });
+      }
+
+      if (row.status === "bounced") {
+        throw new BadRequestException({
+          code: "EMAIL_BOUNCED",
+          message: "Bounced email events cannot be retried",
         });
       }
 

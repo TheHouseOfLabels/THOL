@@ -29,7 +29,7 @@ import {
 import { useAdmin } from "@/context/AdminContext";
 import { useStaffBackendSession } from "@/hooks/useStaffBackendSession";
 import { resolveMediaAssetUrl } from "@/lib/catalog-api";
-import { formatMoney, safeHttpsUrl } from "@/lib/format";
+import { formatMoney, safeHttpsUrl, safeYyyyMmDd } from "@/lib/format";
 import {
   addAdminOrderNoteApi,
   cancelAdminOrderApi,
@@ -47,7 +47,6 @@ import {
 import { StaffApiSessionBanner } from "@/components/modules/StaffApiSessionBanner";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { RoleRestrictedNotice } from "@/components/ui/RoleRestrictedNotice";
 
 const UUID_REGEX =
@@ -75,7 +74,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
 
   const [noteInput, setNoteInput] = useState("");
   const [confirmCancel, setConfirmCancel] = useState(false);
-  const cancelReason = "Cancelled by staff";
+  const [cancelReason, setCancelReason] = useState("");
   const [shipmentInfoOpen, setShipmentInfoOpen] = useState(false);
   const [editingShipmentId, setEditingShipmentId] = useState<string | null>(null);
   const [shipCourier, setShipCourier] = useState("");
@@ -306,6 +305,26 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         );
         return;
       }
+      const validatedDispatchDate = safeYyyyMmDd(shipDispatchDate);
+      if (!validatedDispatchDate) {
+        pushToast(
+          "Valid Dispatch Date Required",
+          "Enter a valid calendar date in YYYY-MM-DD format.",
+          "danger",
+        );
+        return;
+      }
+      const validatedEstimateDate = shipEstimateDate.trim()
+        ? safeYyyyMmDd(shipEstimateDate)
+        : null;
+      if (shipEstimateDate.trim() && !validatedEstimateDate) {
+        pushToast(
+          "Invalid Estimated Delivery Date",
+          "Enter a valid calendar date in YYYY-MM-DD format.",
+          "danger",
+        );
+        return;
+      }
 
       setMutating(true);
       try {
@@ -314,8 +333,8 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             courierCompanyName: shipCourier.trim(),
             trackingNumber: shipTrackingNum.trim(),
             trackingUrl: validatedTrackingUrl,
-            dispatchDate: new Date(shipDispatchDate).toISOString(),
-            estimatedDeliveryDate: shipEstimateDate.trim() || null,
+            dispatchDate: validatedDispatchDate,
+            estimatedDeliveryDate: validatedEstimateDate,
             internalNotes: shipInternalNotes.trim() || null,
             notifyCustomer: shipNotifyCustomer,
           });
@@ -325,8 +344,8 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             courierCompanyName: shipCourier.trim(),
             trackingNumber: shipTrackingNum.trim(),
             trackingUrl: validatedTrackingUrl,
-            dispatchDate: new Date(shipDispatchDate).toISOString(),
-            estimatedDeliveryDate: shipEstimateDate.trim() || null,
+            dispatchDate: validatedDispatchDate,
+            estimatedDeliveryDate: validatedEstimateDate,
             status: shipStatus,
             customerNote: shipCustomerNote.trim() || null,
             internalNotes: shipInternalNotes.trim() || null,
@@ -524,17 +543,72 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                 <button
                   type="button"
                   disabled={mutating}
-                  onClick={() =>
+                  onClick={() => {
+                    const canCompleteOrder =
+                      liveOrder.shippingStatus === "delivered" ||
+                      liveOrder.shippingMethod === "atelier_pickup";
                     void handleLiveTransition(
-                      { fulfilmentStatus: "fulfilled", orderStatus: "completed" },
-                      "Fulfilment completed",
-                    )
-                  }
+                      canCompleteOrder
+                        ? { fulfilmentStatus: "fulfilled", orderStatus: "completed" }
+                        : { fulfilmentStatus: "fulfilled" },
+                      canCompleteOrder
+                        ? "Fulfilment completed"
+                        : "Order marked fulfilled (awaiting delivery to complete)",
+                    );
+                  }}
                   className="rounded-lg border border-hairline bg-subtle px-3 py-1.5 text-xs font-medium hover:bg-champagne disabled:opacity-50"
                 >
-                  Complete Fulfilment
+                  {liveOrder.shippingStatus === "delivered" ||
+                  liveOrder.shippingMethod === "atelier_pickup"
+                    ? "Complete Fulfilment"
+                    : "Mark Fulfilled"}
                 </button>
               )}
+              {liveOrder.fulfilmentStatus === "fulfilled" &&
+                liveOrder.orderStatus !== "completed" &&
+                liveOrder.orderStatus !== "cancelled" &&
+                (liveOrder.shippingStatus === "delivered" ||
+                  liveOrder.shippingMethod === "atelier_pickup") && (
+                  <button
+                    type="button"
+                    disabled={mutating}
+                    onClick={() =>
+                      void handleLiveTransition(
+                        {
+                          orderStatus: "completed",
+                          note:
+                            liveOrder.shippingMethod === "atelier_pickup"
+                              ? "Picked up at atelier & completed"
+                              : "Delivered & completed by staff",
+                        },
+                        "Order marked completed",
+                      )
+                    }
+                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                  >
+                    Mark Order Completed
+                  </button>
+                )}
+              {liveOrder.paymentMethod === "cod" &&
+                liveOrder.codCollectionStatus !== "collected" &&
+                liveOrder.orderStatus !== "cancelled" && (
+                  <button
+                    type="button"
+                    disabled={mutating}
+                    onClick={() =>
+                      void handleLiveTransition(
+                        {
+                          codCollectionStatus: "collected",
+                          note: "COD cash/payment collected",
+                        },
+                        "COD payment marked collected",
+                      )
+                    }
+                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                  >
+                    Mark COD Collected
+                  </button>
+                )}
               {(canShippingCreate || canShippingEdit) &&
                 liveOrder.orderStatus !== "cancelled" && (
                   <button
@@ -581,7 +655,10 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                 liveOrder.orderStatus !== "completed" && (
                   <button
                     type="button"
-                    onClick={() => setConfirmCancel(true)}
+                    onClick={() => {
+                      setCancelReason("");
+                      setConfirmCancel(true);
+                    }}
                     className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-garnet"
                   >
                     <XCircle className="h-3.5 w-3.5" /> Cancel Order
@@ -899,28 +976,29 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                       </div>
                       <div className="flex items-center gap-2">
                         <StatusBadge label={em.status} />
-                        {(em.status === "failed" || em.status === "pending") && (
-                          <button
-                            type="button"
-                            disabled={mutating}
-                            onClick={() => {
-                              setMutating(true);
-                              void retryAdminEmailEventApi(em.id)
-                                .then(() => loadLiveOrder())
-                                .catch((err) =>
-                                  pushToast(
-                                    "Retry Failed",
-                                    err instanceof Error ? err.message : undefined,
-                                    "danger",
-                                  ),
-                                )
-                                .finally(() => setMutating(false));
-                            }}
-                            className="rounded border border-hairline bg-surface px-2 py-1 text-[11px] font-medium hover:bg-champagne disabled:opacity-50"
-                          >
-                            Retry
-                          </button>
-                        )}
+                        {canEdit &&
+                          (em.status === "failed" || em.status === "pending") && (
+                            <button
+                              type="button"
+                              disabled={mutating}
+                              onClick={() => {
+                                setMutating(true);
+                                void retryAdminEmailEventApi(em.id)
+                                  .then(() => loadLiveOrder())
+                                  .catch((err) =>
+                                    pushToast(
+                                      "Retry Failed",
+                                      err instanceof Error ? err.message : undefined,
+                                      "danger",
+                                    ),
+                                  )
+                                  .finally(() => setMutating(false));
+                              }}
+                              className="rounded border border-hairline bg-surface px-2 py-1 text-[11px] font-medium hover:bg-champagne disabled:opacity-50"
+                            >
+                              Retry
+                            </button>
+                          )}
                       </div>
                     </li>
                   ))}
@@ -992,6 +1070,13 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                 <span className="text-ink-secondary">Shipping State</span>
                 <StatusBadge label={liveOrder.shippingStatus} />
               </div>
+              {liveOrder.paymentMethod === "cod" &&
+                liveOrder.codCollectionStatus && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-ink-secondary">COD Collection</span>
+                    <StatusBadge label={liveOrder.codCollectionStatus} />
+                  </div>
+                )}
             </section>
 
             <section className="space-y-2.5 rounded-xl border border-hairline bg-surface p-5 text-xs">
@@ -1494,31 +1579,100 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           </div>
         )}
 
-        <ConfirmDialog
-          open={confirmCancel}
-          title={`Cancel Order ${liveOrder.orderNumber}?`}
-          description="Cancelling pre-dispatch restores physical inventory and releases any coupon redemption."
-          confirmLabel="Confirm Cancellation"
-          tone="danger"
-          onConfirm={() => {
-            if (mutating) return;
-            setMutating(true);
-            void cancelAdminOrderApi(liveOrder.id, { reason: cancelReason })
-              .then((updated) => {
-                setLiveOrder(updated);
-                pushToast("Order Cancelled", `${updated.orderNumber} updated`, "warning");
-              })
-              .catch((err) => {
-                pushToast(
-                  "Cancellation Failed",
-                  err instanceof Error ? err.message : undefined,
-                  "danger",
-                );
-              })
-              .finally(() => setMutating(false));
-          }}
-          onCancel={() => setConfirmCancel(false)}
-        />
+        {confirmCancel && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cancel-order-title"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (mutating) return;
+                const trimmedReason = cancelReason.trim();
+                if (trimmedReason.length < 3) {
+                  pushToast(
+                    "Cancellation Reason Required",
+                    "Enter at least 3 characters explaining why this order is being cancelled.",
+                    "danger",
+                  );
+                  return;
+                }
+                setMutating(true);
+                void cancelAdminOrderApi(liveOrder.id, { reason: trimmedReason })
+                  .then((updated) => {
+                    setLiveOrder(updated);
+                    setConfirmCancel(false);
+                    setCancelReason("");
+                    pushToast(
+                      "Order Cancelled",
+                      `${updated.orderNumber} updated`,
+                      "warning",
+                    );
+                  })
+                  .catch((err) => {
+                    pushToast(
+                      "Cancellation Failed",
+                      err instanceof Error ? err.message : undefined,
+                      "danger",
+                    );
+                  })
+                  .finally(() => setMutating(false));
+              }}
+              className="w-full max-w-md space-y-4 rounded-xl border border-hairline bg-surface p-5 text-xs shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-hairline pb-3">
+                <h2 id="cancel-order-title" className="text-sm font-semibold text-ink">
+                  Cancel Order {liveOrder.orderNumber}?
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setConfirmCancel(false)}
+                  aria-label="Close cancellation dialog"
+                  className="rounded p-1 hover:bg-subtle"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-ink-secondary">
+                Cancelling pre-dispatch restores physical inventory and releases any coupon redemption.
+              </p>
+              <div>
+                <label htmlFor="cancel-order-reason" className="block font-medium text-ink">
+                  Cancellation Reason *
+                </label>
+                <textarea
+                  id="cancel-order-reason"
+                  rows={3}
+                  required
+                  minLength={3}
+                  maxLength={500}
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="e.g. Customer requested cancellation prior to dispatch"
+                  className="mt-1 w-full rounded-lg border border-hairline bg-subtle p-2.5"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setConfirmCancel(false)}
+                  className="rounded-lg border border-hairline px-4 py-1.5"
+                >
+                  Keep Order
+                </button>
+                <button
+                  type="submit"
+                  disabled={mutating || cancelReason.trim().length < 3}
+                  className="rounded-lg bg-garnet px-4 py-1.5 font-semibold text-white disabled:opacity-50"
+                >
+                  {mutating ? "Cancelling..." : "Confirm Cancellation"}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
       </div>
     );
   }

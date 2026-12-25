@@ -417,17 +417,20 @@ export class AnalyticsService {
       }>(
         `SELECT
           COUNT(*)::text AS total_skus,
-          COALESCE(SUM(GREATEST(0, on_hand_qty - reserved_qty)), 0)::text AS available_units,
-          COALESCE(SUM(reserved_qty), 0)::text AS reserved_units,
-          COUNT(*) FILTER (WHERE verification_status = 'verified' AND (on_hand_qty - reserved_qty) > 0 AND (on_hand_qty - reserved_qty) <= COALESCE(low_stock_threshold, $3))::text AS low_stock_variants,
-          COUNT(*) FILTER (WHERE verification_status = 'verified' AND (on_hand_qty - reserved_qty) <= 0)::text AS out_of_stock_variants,
-          COUNT(*) FILTER (WHERE verification_status = 'unverified')::text AS unverified_variants,
+          COALESCE(SUM(GREATEST(0, ib.on_hand_qty - ib.reserved_qty)), 0)::text AS available_units,
+          COALESCE(SUM(ib.reserved_qty), 0)::text AS reserved_units,
+          COUNT(*) FILTER (WHERE ib.verification_status = 'verified' AND (ib.on_hand_qty - ib.reserved_qty) > 0 AND (ib.on_hand_qty - ib.reserved_qty) <= COALESCE(ib.low_stock_threshold, $3))::text AS low_stock_variants,
+          COUNT(*) FILTER (WHERE ib.verification_status = 'verified' AND (ib.on_hand_qty - ib.reserved_qty) <= 0)::text AS out_of_stock_variants,
+          COUNT(*) FILTER (WHERE ib.verification_status = 'unverified')::text AS unverified_variants,
           (
             SELECT COUNT(*)::text FROM inventory_movements im
             WHERE im.created_at >= $1::timestamptz AND im.created_at < $2::timestamptz
               AND im.movement_type IN ('manual_adjustment', 'stock_correction', 'damaged_stock', 'return_restock')
           ) AS adjustments_count
-        FROM inventory_balances`,
+        FROM inventory_balances ib
+        INNER JOIN product_variants pv ON pv.id = ib.variant_id
+        INNER JOIN products p ON p.id = ib.product_id
+        WHERE pv.deleted_at IS NULL AND p.deleted_at IS NULL`,
         [fromTs, toTs, lowStockThreshold],
       ),
       this.dbService.pool.query<{
@@ -610,7 +613,7 @@ export class AnalyticsService {
     const countRes = await this.dbService.pool.query<{ cnt: string }>(
       `SELECT COUNT(*)::text AS cnt
        FROM products p
-       WHERE 1=1 ${countCatFilter} ${countColFilter}`,
+       WHERE p.deleted_at IS NULL ${countCatFilter} ${countColFilter}`,
       countParams,
     );
     const total = Number(countRes.rows[0]?.cnt ?? 0);
@@ -662,6 +665,7 @@ export class AnalyticsService {
           COALESCE(SUM(ib.reserved_qty), 0)::bigint AS reserved_stock
         FROM product_variants pv
         LEFT JOIN inventory_balances ib ON ib.variant_id = pv.id
+        WHERE pv.deleted_at IS NULL
         GROUP BY pv.product_id
       )
       SELECT
@@ -678,7 +682,7 @@ export class AnalyticsService {
       INNER JOIN categories c ON c.id = p.main_category_id
       LEFT JOIN prod_sales ps ON ps.product_id = p.id
       LEFT JOIN prod_stock pst ON pst.product_id = p.id
-      WHERE 1=1 ${catFilter} ${colFilter}
+      WHERE p.deleted_at IS NULL ${catFilter} ${colFilter}
       ORDER BY COALESCE(ps.gross_revenue, 0) DESC, p.name ASC
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params,
@@ -725,7 +729,10 @@ export class AnalyticsService {
     );
 
     const countRes = await this.dbService.pool.query<{ cnt: string }>(
-      `SELECT COUNT(*)::text AS cnt FROM product_variants`,
+      `SELECT COUNT(*)::text AS cnt
+       FROM product_variants pv
+       INNER JOIN products p ON p.id = pv.product_id
+       WHERE pv.deleted_at IS NULL AND p.deleted_at IS NULL`,
     );
     const total = Number(countRes.rows[0]?.cnt ?? 0);
     const offset = (query.page - 1) * effectiveLimit;
@@ -772,6 +779,7 @@ export class AnalyticsService {
       INNER JOIN products p ON p.id = pv.product_id
       LEFT JOIN inventory_balances ib ON ib.variant_id = pv.id
       LEFT JOIN var_sales vs ON vs.variant_id = pv.id
+      WHERE pv.deleted_at IS NULL AND p.deleted_at IS NULL
       ORDER BY COALESCE(vs.gross_revenue, 0) DESC, pv.sku ASC
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params,

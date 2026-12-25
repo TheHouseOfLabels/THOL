@@ -205,7 +205,12 @@ export function AnalyticsView() {
                   }}
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-obsidian px-3.5 text-xs font-semibold text-white"
                 >
-                  <Download className="h-3.5 w-3.5" /> Export CSV
+                  <Download className="h-3.5 w-3.5" />{" "}
+                  {tab === "variants"
+                    ? "Export Variants CSV"
+                    : tab === "products"
+                      ? "Export Products CSV"
+                      : "Export Sales CSV"}
                 </button>
               )}
             </>

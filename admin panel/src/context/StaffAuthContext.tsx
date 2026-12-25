@@ -17,7 +17,9 @@ import { formatPermissionKey } from "@thol/contracts";
 import {
   clearStoredStaffToken,
   fetchCurrentStaffActor,
+  getStoredRefreshToken,
   getStoredStaffToken,
+  logoutStaffBackend,
   setAuthExpiredHandler,
 } from "@/lib/catalog-api";
 import { fetchAdminNotificationCountsApi } from "@/lib/orders-payments-api";
@@ -178,7 +180,8 @@ export function StaffAuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshSession = useCallback(async () => {
     const token = getStoredStaffToken();
-    if (!token) {
+    const refreshToken = getStoredRefreshToken();
+    if (!token && !refreshToken) {
       setActor(null);
       setBadges(EMPTY_BADGES);
       setAlerts([]);
@@ -188,7 +191,7 @@ export function StaffAuthProvider({ children }: { children: React.ReactNode }) {
     setCheckingSession(true);
     try {
       const me = await fetchCurrentStaffActor();
-      if (me.actorKind === "staff" && me.isStaffActive) {
+      if (me.actorKind === "staff" && me.isStaffActive && me.emailVerified) {
         setActor(me);
         void loadOperationalCounts(me);
       } else {
@@ -223,8 +226,16 @@ export function StaffAuthProvider({ children }: { children: React.ReactNode }) {
     [loadOperationalCounts],
   );
 
-  const onSignedOut = useCallback(() => {
+  const resetSessionState = useCallback(() => {
     clearStoredStaffToken();
+    setActor(null);
+    setBadges(EMPTY_BADGES);
+    setAlerts([]);
+    setReadAlertIds([]);
+  }, []);
+
+  const onSignedOut = useCallback(() => {
+    void logoutStaffBackend();
     setActor(null);
     setBadges(EMPTY_BADGES);
     setAlerts([]);
@@ -233,10 +244,10 @@ export function StaffAuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setAuthExpiredHandler(() => {
-      onSignedOut();
+      resetSessionState();
     });
     return () => setAuthExpiredHandler(null);
-  }, [onSignedOut]);
+  }, [resetSessionState]);
 
   const hasPermission = useCallback(
     (mod: PermissionModule, action: PermissionAction = "view") =>

@@ -31,7 +31,12 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { useMarket } from "@/context/MarketContext";
-import { currencyToLocale } from "@/lib/format";
+import { currencyToLocale, formatMoney } from "@/lib/format";
+import { launchGatewayPaymentSession } from "@/lib/payment-launcher";
+import {
+  FALLBACK_PRODUCT_IMAGE,
+  resolveStoreMediaUrl,
+} from "@/lib/store-catalog-api";
 import { CatalogImage } from "@/components/ui/CatalogImage";
 import { CheckoutStepper } from "@/components/cart/CheckoutStepper";
 import {
@@ -42,132 +47,47 @@ import {
   simulateSandboxPaymentApi,
   StoreCommerceError,
   submitCheckoutApi,
-  verifyStorePaymentApi,
 } from "@/lib/store-commerce-api";
-
-const RAZORPAY_SDK_URL = "https://checkout.razorpay.com/v1/checkout.js";
-const CASHFREE_SDK_URL = "https://sdk.cashfree.com/js/v3/cashfree.js";
-
-interface RazorpaySuccessResponse {
-  razorpay_payment_id: string;
-  razorpay_order_id?: string;
-  razorpay_signature: string;
-}
-
-interface RazorpayFailureResponse {
-  error?: {
-    code?: string;
-    description?: string;
-    reason?: string;
-  };
-}
-
-interface RazorpayInstance {
-  open: () => void;
-  on: (
-    event: "payment.failed",
-    handler: (resp: RazorpayFailureResponse) => void,
-  ) => void;
-}
-
-interface RazorpayConstructor {
-  new (options: {
-    key: string;
-    amount: number;
-    currency: string;
-    name: string;
-    description: string;
-    order_id: string;
-    prefill?: {
-      name?: string;
-      email?: string;
-      contact?: string;
-    };
-    theme?: { color?: string };
-    modal?: { ondismiss?: () => void };
-    handler: (response: RazorpaySuccessResponse) => void | Promise<void>;
-  }): RazorpayInstance;
-}
-
-interface CashfreeCheckoutResult {
-  error?: { message?: string };
-  redirect?: boolean;
-  paymentDetails?: {
-    paymentMessage?: string;
-    cf_payment_id?: string | number;
-    payment_id?: string | number;
-    signature?: string;
-  };
-}
-
-interface CashfreeInstance {
-  checkout: (options: {
-    paymentSessionId: string;
-    redirectTarget?: "_modal" | "_self" | "_blank";
-  }) => Promise<CashfreeCheckoutResult | undefined>;
-}
-
-type CashfreeFactory = (options: {
-  mode: "production" | "sandbox";
-}) => CashfreeInstance;
-
-type CheckoutWindow = Window & {
-  Razorpay?: RazorpayConstructor;
-  Cashfree?: CashfreeFactory;
-};
-
-const scriptLoadPromises = new Map<string, Promise<void>>();
-
-function loadExternalScript(src: string): Promise<void> {
-  if (typeof window === "undefined" || typeof document === "undefined") {
-    return Promise.reject(new Error("Payment checkout is only available in a browser."));
-  }
-  const existing = scriptLoadPromises.get(src);
-  if (existing) return existing;
-
-  const existingTag = document.querySelector<HTMLScriptElement>(
-    `script[src="${src}"]`,
-  );
-  if (existingTag?.dataset.loaded === "true") {
-    return Promise.resolve();
-  }
-
-  const promise = new Promise<void>((resolve, reject) => {
-    const script = existingTag ?? document.createElement("script");
-    script.src = src;
-    script.async = true;
-
-    const cleanup = () => {
-      script.removeEventListener("load", onLoad);
-      script.removeEventListener("error", onError);
-    };
-    const onLoad = () => {
-      cleanup();
-      script.dataset.loaded = "true";
-      resolve();
-    };
-    const onError = () => {
-      cleanup();
-      scriptLoadPromises.delete(src);
-      if (!existingTag) {
-        script.remove();
-      }
-      reject(new Error(`Failed to load payment SDK from ${src}`));
-    };
-
-    script.addEventListener("load", onLoad);
-    script.addEventListener("error", onError);
-    if (!existingTag) {
-      document.head.appendChild(script);
-    }
-  });
-
-  scriptLoadPromises.set(src, promise);
-  return promise;
-}
 
 type PaymentOption = "UPI / QR" | "Card" | "NetBanking" | "Cash on Delivery";
 type UiShippingMethod = "standard" | "expedited" | "atelier-pickup";
+
+const PAYMENT_OPTION_DEFS: Array<{
+  id: PaymentOption;
+  apiMethod: CheckoutPaymentMethod;
+  title: string;
+  desc: string;
+  icon: typeof Smartphone;
+}> = [
+  {
+    id: "UPI / QR",
+    apiMethod: "upi",
+    title: "UPI / Instant QR",
+    desc: "GPay, PhonePe, Paytm, BHIM UPI",
+    icon: Smartphone,
+  },
+  {
+    id: "Card",
+    apiMethod: "card",
+    title: "Credit / Debit Card",
+    desc: "Visa, Mastercard, RuPay, Amex",
+    icon: CreditCard,
+  },
+  {
+    id: "NetBanking",
+    apiMethod: "netbanking",
+    title: "NetBanking",
+    desc: "HDFC, ICICI, SBI, Axis & 40+ Banks",
+    icon: Building2,
+  },
+  {
+    id: "Cash on Delivery",
+    apiMethod: "cod",
+    title: "Cash on Delivery (COD)",
+    desc: "Pay upon verified delivery handover",
+    icon: Wallet,
+  },
+];
 
 function toApiPaymentMethod(opt: PaymentOption): CheckoutPaymentMethod {
   switch (opt) {
@@ -232,7 +152,6 @@ export default function CheckoutPage() {
 
   const [shippingMethod, setShippingMethod] = useState<UiShippingMethod>("standard");
   const [paymentMethod, setPaymentMethod] = useState<PaymentOption>("UPI / QR");
-  const [upiId, setUpiId] = useState("");
   const [customerNotes, setCustomerNotes] = useState("");
   const [promoCodeInput, setPromoCodeInput] = useState("");
   const [promoMsg, setPromoMsg] = useState<string | null>(null);
@@ -248,6 +167,56 @@ export default function CheckoutPage() {
       activeMarket,
     [activeMarket, activeMarkets, countryCode],
   );
+  const codDisabledReason = !destinationMarket.codEnabled
+    ? `Cash on Delivery is not available for ${destinationMarket.countryName}.`
+    : quote && !quote.codEligibility.eligible
+      ? quote.codEligibility.reason
+      : null;
+
+  const availablePaymentOptions = useMemo(() => {
+    const allowedSet = new Set(
+      (destinationMarket.allowedPaymentMethods ?? []).map((m) =>
+        m.trim().toLowerCase(),
+      ),
+    );
+    const filtered = PAYMENT_OPTION_DEFS.filter((opt) => {
+      if (opt.apiMethod === "cod") {
+        return destinationMarket.codEnabled || allowedSet.has("cod");
+      }
+      return allowedSet.has(opt.apiMethod);
+    });
+    const list =
+      filtered.length > 0
+        ? filtered
+        : PAYMENT_OPTION_DEFS.filter((opt) => opt.apiMethod === "card");
+    return list.map((opt) => ({
+      ...opt,
+      disabled: opt.apiMethod === "cod" && Boolean(codDisabledReason),
+      effectiveDesc:
+        opt.apiMethod === "cod"
+          ? codDisabledReason || opt.desc
+          : opt.desc,
+    }));
+  }, [codDisabledReason, destinationMarket]);
+
+  const effectivePaymentMethod = useMemo<PaymentOption>(() => {
+    const matched = availablePaymentOptions.find(
+      (opt) => opt.id === paymentMethod && !opt.disabled,
+    );
+    if (matched) return matched.id;
+    return (
+      availablePaymentOptions.find((opt) => !opt.disabled)?.id ?? "Card"
+    );
+  }, [availablePaymentOptions, paymentMethod]);
+
+  useEffect(() => {
+    if (effectivePaymentMethod === paymentMethod) return;
+    const t = window.setTimeout(() => {
+      setPaymentMethod(effectivePaymentMethod);
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [effectivePaymentMethod, paymentMethod]);
+
   const effectiveQuoteCurrency = (
     quote?.currencyCode || destinationMarket.currencyCode || "INR"
   ).toUpperCase();
@@ -263,8 +232,6 @@ export default function CheckoutPage() {
       effectiveQuoteMinorUnit,
       { trimZeroDecimals: true },
     );
-  const formatQuoteMajor = (major: number) =>
-    formatQuoteMinor(majorToMinor(major, effectiveQuoteMinorUnit));
   const formatOrderMinor = (
     minor: number,
     currencyCode?: string,
@@ -390,7 +357,7 @@ export default function CheckoutPage() {
           shippingState: stateName.trim() || undefined,
           shippingPincode: pincode.trim() || undefined,
           shippingMethod: toApiShippingMethod(shippingMethod),
-          paymentMethod: toApiPaymentMethod(paymentMethod),
+          paymentMethod: toApiPaymentMethod(effectivePaymentMethod),
           couponCode: couponCode || undefined,
         },
         customerToken,
@@ -427,8 +394,8 @@ export default function CheckoutPage() {
     activeMarket.countryCode,
     couponCode,
     customerToken,
+    effectivePaymentMethod,
     isLoggedIn,
-    paymentMethod,
     pincode,
     selectedAddressId,
     shippingMethod,
@@ -594,7 +561,7 @@ export default function CheckoutPage() {
           customerPhone: phone.trim(),
           customerName: fullName.trim(),
           shippingMethod: apiShippingMethod,
-          paymentMethod: toApiPaymentMethod(paymentMethod),
+          paymentMethod: toApiPaymentMethod(effectivePaymentMethod),
           couponCode: couponCode || undefined,
           customerNotes: customerNotes.trim() || undefined,
         },
@@ -622,7 +589,12 @@ export default function CheckoutPage() {
   };
 
   const handleSandboxOutcome = async (outcome: "capture" | "fail") => {
-    if (!submissionResult) return;
+    if (
+      !submissionResult ||
+      submissionResult.gatewaySession.provider !== "sandbox"
+    ) {
+      return;
+    }
     setPaymentProcessing(true);
     setPaymentFeedback(null);
     try {
@@ -632,12 +604,11 @@ export default function CheckoutPage() {
           paymentTransactionRef: submissionResult.paymentTransactionRef,
           outcome,
           maskedInstrument:
-            upiId.trim() ||
-            (paymentMethod === "Card"
+            effectivePaymentMethod === "Card"
               ? "Sandbox Card •••• 4242"
-              : paymentMethod === "NetBanking"
+              : effectivePaymentMethod === "NetBanking"
                 ? "Sandbox NetBanking"
-                : "Sandbox UPI"),
+                : "Sandbox UPI",
         },
         customerToken,
       );
@@ -666,13 +637,32 @@ export default function CheckoutPage() {
     setPaymentProcessing(true);
     setPaymentFeedback(null);
     try {
+      const orderMarketCode = (
+        submissionResult.order.marketCode || destinationMarket.countryCode
+      ).toUpperCase();
+      const orderMarket =
+        activeMarkets.find((m) => m.countryCode === orderMarketCode) ??
+        destinationMarket;
+      const allowedOnlineSet = new Set(
+        (orderMarket.allowedPaymentMethods ?? [])
+          .map((m) => m.trim().toLowerCase())
+          .filter(
+            (m): m is "upi" | "card" | "netbanking" =>
+              m === "upi" || m === "card" || m === "netbanking",
+          ),
+      );
+      const selectedApiMethod = toApiPaymentMethod(effectivePaymentMethod);
+      const retryMethod: "upi" | "card" | "netbanking" =
+        selectedApiMethod !== "cod" && allowedOnlineSet.has(selectedApiMethod)
+          ? selectedApiMethod
+          : ((["card", "upi", "netbanking"] as const).find((m) =>
+              allowedOnlineSet.has(m),
+            ) ?? "card");
+
       const retried = await retryOrderPaymentApi(
         submissionResult.order.orderNumber,
         {
-          paymentMethod:
-            toApiPaymentMethod(paymentMethod) === "cod"
-              ? "upi"
-              : (toApiPaymentMethod(paymentMethod) as "upi" | "card" | "netbanking"),
+          paymentMethod: retryMethod,
         },
         customerToken,
       );
@@ -722,237 +712,30 @@ export default function CheckoutPage() {
   const handleLaunchLivePayment = async () => {
     if (!submissionResult) return;
     const { order, gatewaySession, paymentTransactionRef } = submissionResult;
-    if (gatewaySession.mode !== "live") return;
-
-    setPaymentProcessing(true);
+    if (
+      gatewaySession.provider !== "razorpay" &&
+      gatewaySession.provider !== "cashfree"
+    ) {
+      return;
+    }
     setPaymentFeedback(null);
-
-    if (gatewaySession.provider === "razorpay") {
-      if (!gatewaySession.checkoutKeyOrAppId || !gatewaySession.gatewayOrderId) {
-        setPaymentFeedback(
-          "Razorpay checkout credentials are missing for this session. Please retry payment or contact concierge.",
+    await launchGatewayPaymentSession({
+      order,
+      gatewaySession,
+      paymentTransactionRef,
+      customerToken,
+      onProcessingChange: setPaymentProcessing,
+      onFeedback: setPaymentFeedback,
+      onOrderUpdated: (refreshedOrder) => {
+        setSubmissionResult((prev) =>
+          prev ? { ...prev, order: refreshedOrder } : prev,
         );
-        setPaymentProcessing(false);
-        return;
-      }
-
-      try {
-        await loadExternalScript(RAZORPAY_SDK_URL);
-      } catch {
-        setPaymentFeedback(
-          "Unable to load Razorpay Checkout SDK. Please check your network connection or disable blockers and try again.",
-        );
-        setPaymentProcessing(false);
-        return;
-      }
-
-      const RazorpayCtor = (window as CheckoutWindow).Razorpay;
-      if (!RazorpayCtor) {
-        setPaymentFeedback(
-          "Razorpay Checkout failed to initialize in this browser. Please refresh or retry payment.",
-        );
-        setPaymentProcessing(false);
-        return;
-      }
-
-      try {
-        const rzp = new RazorpayCtor({
-          key: gatewaySession.checkoutKeyOrAppId,
-          amount: gatewaySession.amountPaise,
-          currency: gatewaySession.currencyCode,
-          name: "The House Of Labels",
-          description: `Order ${order.orderNumber}`,
-          order_id: gatewaySession.gatewayOrderId,
-          prefill: {
-            name: order.customerName,
-            email: order.customerEmail,
-            contact: order.customerPhone,
-          },
-          theme: { color: "#191817" },
-          modal: {
-            ondismiss: () => {
-              setPaymentProcessing(false);
-              setPaymentFeedback(
-                "Payment window closed before completion. You can click Pay Now again when ready.",
-              );
-            },
-          },
-          handler: async (resp) => {
-            if (!resp.razorpay_payment_id || !resp.razorpay_signature) {
-              setPaymentFeedback(
-                "Payment gateway returned an incomplete response. Please refresh status or contact concierge.",
-              );
-              setPaymentProcessing(false);
-              return;
-            }
-            try {
-              const verification = await verifyStorePaymentApi(
-                {
-                  orderNumber: order.orderNumber,
-                  paymentTransactionRef,
-                  provider: "razorpay",
-                  gatewayOrderId:
-                    resp.razorpay_order_id || gatewaySession.gatewayOrderId,
-                  gatewayPaymentId: resp.razorpay_payment_id,
-                  gatewaySignature: resp.razorpay_signature,
-                },
-                customerToken,
-              );
-              const refreshedOrder = await fetchStoreOrderDetailApi(
-                order.orderNumber,
-                customerToken,
-              );
-              setSubmissionResult((prev) =>
-                prev ? { ...prev, order: refreshedOrder } : prev,
-              );
-              recordCreatedOrder(refreshedOrder);
-              await refreshCartAndWishlist();
-              setPaymentFeedback(verification.message);
-            } catch (err) {
-              setPaymentFeedback(
-                err instanceof Error
-                  ? err.message
-                  : "Payment verification failed. Your order has not been marked paid.",
-              );
-            } finally {
-              setPaymentProcessing(false);
-            }
-          },
-        });
-
-        rzp.on("payment.failed", (failure) => {
-          const reason =
-            failure.error?.description ||
-            failure.error?.reason ||
-            "Payment was declined by the gateway.";
-          setPaymentFeedback(reason);
-          setPaymentProcessing(false);
-        });
-
-        rzp.open();
-      } catch (err) {
-        setPaymentFeedback(
-          err instanceof Error
-            ? err.message
-            : "Unable to open Razorpay Checkout window.",
-        );
-        setPaymentProcessing(false);
-      }
-      return;
-    }
-
-    if (gatewaySession.provider === "cashfree") {
-      if (!gatewaySession.paymentSessionId) {
-        setPaymentFeedback(
-          "Cashfree payment session ID is missing for this attempt. Please retry payment or contact concierge.",
-        );
-        setPaymentProcessing(false);
-        return;
-      }
-
-      try {
-        await loadExternalScript(CASHFREE_SDK_URL);
-      } catch {
-        setPaymentFeedback(
-          "Unable to load Cashfree Checkout SDK. Please check your network connection or disable blockers and try again.",
-        );
-        setPaymentProcessing(false);
-        return;
-      }
-
-      const cashfreeFactory = (window as CheckoutWindow).Cashfree;
-      if (!cashfreeFactory) {
-        setPaymentFeedback(
-          "Cashfree Checkout failed to initialize in this browser. Please refresh or retry payment.",
-        );
-        setPaymentProcessing(false);
-        return;
-      }
-
-      try {
-        const cashfree = cashfreeFactory({ mode: "production" });
-        const result = await cashfree.checkout({
-          paymentSessionId: gatewaySession.paymentSessionId,
-          redirectTarget: "_modal",
-        });
-
-        if (result?.error) {
-          setPaymentFeedback(
-            result.error.message || "Cashfree payment was declined or cancelled.",
-          );
-          return;
-        }
-
-        const cfPaymentId =
-          result?.paymentDetails?.cf_payment_id ??
-          result?.paymentDetails?.payment_id;
-        const cfSignature = result?.paymentDetails?.signature;
-
-        if (cfPaymentId && cfSignature) {
-          const verification = await verifyStorePaymentApi(
-            {
-              orderNumber: order.orderNumber,
-              paymentTransactionRef,
-              provider: "cashfree",
-              gatewayOrderId: gatewaySession.gatewayOrderId,
-              gatewayPaymentId: String(cfPaymentId),
-              gatewaySignature: cfSignature,
-            },
-            customerToken,
-          );
-          const refreshedOrder = await fetchStoreOrderDetailApi(
-            order.orderNumber,
-            customerToken,
-          );
-          setSubmissionResult((prev) =>
-            prev ? { ...prev, order: refreshedOrder } : prev,
-          );
-          recordCreatedOrder(refreshedOrder);
-          await refreshCartAndWishlist();
-          setPaymentFeedback(verification.message);
-          return;
-        }
-
-        if (result?.paymentDetails) {
-          const refreshedOrder = await fetchStoreOrderDetailApi(
-            order.orderNumber,
-            customerToken,
-          );
-          setSubmissionResult((prev) =>
-            prev ? { ...prev, order: refreshedOrder } : prev,
-          );
-          recordCreatedOrder(refreshedOrder);
-          if (refreshedOrder.paymentStatus === "successful") {
-            await refreshCartAndWishlist();
-            setPaymentFeedback("Payment verified and order confirmed.");
-          } else {
-            setPaymentFeedback(
-              result.paymentDetails.paymentMessage ||
-                "Payment submitted. Awaiting final confirmation from Cashfree — click Refresh Status shortly.",
-            );
-          }
-          return;
-        }
-
-        setPaymentFeedback(
-          "Payment window closed before confirmation. Click Pay Now to continue or Refresh Status to check.",
-        );
-      } catch (err) {
-        setPaymentFeedback(
-          err instanceof Error
-            ? err.message
-            : "Cashfree payment could not be completed.",
-        );
-      } finally {
-        setPaymentProcessing(false);
-      }
-      return;
-    }
-
-    setPaymentFeedback(
-      `Unsupported live payment gateway (${gatewaySession.provider}). Please contact concierge.`,
-    );
-    setPaymentProcessing(false);
+        recordCreatedOrder(refreshedOrder);
+      },
+      onVerified: async () => {
+        await refreshCartAndWishlist();
+      },
+    });
   };
 
   const handleOpenInvoice = async () => {
@@ -977,6 +760,9 @@ export default function CheckoutPage() {
       order.paymentStatus === "refunded" ||
       order.paymentStatus === "partially_refunded";
     const awaitingOnline = order.paymentMethod !== "cod" && !isPaid;
+    const isOrderExport =
+      (order.currencyCode || "INR").toUpperCase() !== "INR" ||
+      (order.marketCode ? order.marketCode.toUpperCase() !== "IN" : false);
 
     return (
       <div className="mx-auto max-w-3xl px-4 py-12 font-sans sm:px-6">
@@ -1029,7 +815,7 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          {awaitingOnline && gatewaySession.mode === "sandbox" && (
+          {awaitingOnline && gatewaySession.provider === "sandbox" && (
             <div className="mt-6 space-y-3 rounded-2xl border border-gold/40 bg-champagne/40 p-5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
@@ -1077,12 +863,16 @@ export default function CheckoutPage() {
             </div>
           )}
 
-          {awaitingOnline && gatewaySession.mode === "live" && (
+          {awaitingOnline &&
+            (gatewaySession.provider === "razorpay" ||
+              gatewaySession.provider === "cashfree") && (
             <div className="mt-6 space-y-3 rounded-2xl border border-gold/40 bg-champagne/40 p-5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
                   <ShieldCheck className="h-4 w-4 text-gold" />
-                  Secure Payment Session ({gatewaySession.provider.toUpperCase()} · Attempt #
+                  Secure Payment Session (
+                  {gatewaySession.provider.toUpperCase()}
+                  {gatewaySession.mode === "sandbox" ? " TEST" : ""} · Attempt #
                   {submissionResult.attemptNumber})
                 </span>
                 <span className="font-mono text-[11px] text-ink-secondary">
@@ -1141,10 +931,7 @@ export default function CheckoutPage() {
               >
                 <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded bg-champagne">
                   <CatalogImage
-                    src={
-                      item.productImageUrl ||
-                      "/images/products/noir-black-embroidered-raw-silk-saree-with-foil-blouse-1.webp"
-                    }
+                    src={resolveStoreMediaUrl(item.productImageUrl)}
                     alt={item.productName}
                     fill
                     sizes="48px"
@@ -1185,7 +972,7 @@ export default function CheckoutPage() {
               className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-hairline px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-ink hover:border-obsidian"
             >
               <FileText className="h-4 w-4" />
-              Tax Invoice
+              {isOrderExport ? "Export Invoice" : "Tax Invoice"}
             </button>
             <Link
               href="/account"
@@ -1271,6 +1058,29 @@ export default function CheckoutPage() {
                 </div>
                 <div className="mt-3 space-y-1">
                   <div className="flex justify-between text-ink-secondary">
+                    <span>Subtotal</span>
+                    <span className="tabular-nums">
+                      {formatOrderMinor(
+                        invoiceModal.subtotalPaise,
+                        invoiceModal.currencyCode,
+                        invoiceModal.currencyMinorUnit,
+                      )}
+                    </span>
+                  </div>
+                  {invoiceModal.discountPaise > 0 && (
+                    <div className="flex justify-between text-emerald">
+                      <span>Discount</span>
+                      <span className="tabular-nums">
+                        −
+                        {formatOrderMinor(
+                          invoiceModal.discountPaise,
+                          invoiceModal.currencyCode,
+                          invoiceModal.currencyMinorUnit,
+                        )}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-ink-secondary">
                     <span>
                       {isExportInvoice
                         ? "Export Tax / Duties"
@@ -1294,6 +1104,18 @@ export default function CheckoutPage() {
                       )}
                     </span>
                   </div>
+                  {invoiceModal.codFeePaise > 0 && (
+                    <div className="flex justify-between text-ink-secondary">
+                      <span>COD Handling</span>
+                      <span className="tabular-nums">
+                        {formatOrderMinor(
+                          invoiceModal.codFeePaise,
+                          invoiceModal.currencyCode,
+                          invoiceModal.currencyMinorUnit,
+                        )}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between pt-2 text-sm font-bold text-ink">
                     <span>Total Payable</span>
                     <span className="tabular-nums">
@@ -1330,10 +1152,6 @@ export default function CheckoutPage() {
       </div>
     );
   }
-
-  const codDisabledReason = quote && !quote.codEligibility.eligible
-    ? quote.codEligibility.reason
-    : null;
 
   return (
     <div className="mx-auto max-w-[1440px] px-3 py-8 font-sans sm:px-6 lg:px-10 lg:py-10">
@@ -1806,35 +1624,10 @@ export default function CheckoutPage() {
             </p>
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {[
-                {
-                  id: "UPI / QR" as PaymentOption,
-                  title: "UPI / Instant QR",
-                  desc: "GPay, PhonePe, Paytm, BHIM UPI",
-                  icon: Smartphone,
-                },
-                {
-                  id: "Card" as PaymentOption,
-                  title: "Credit / Debit Card",
-                  desc: "Visa, Mastercard, RuPay, Amex",
-                  icon: CreditCard,
-                },
-                {
-                  id: "NetBanking" as PaymentOption,
-                  title: "NetBanking",
-                  desc: "HDFC, ICICI, SBI, Axis & 40+ Banks",
-                  icon: Building2,
-                },
-                {
-                  id: "Cash on Delivery" as PaymentOption,
-                  title: "Cash on Delivery (COD)",
-                  desc: codDisabledReason || "Pay upon verified delivery handover",
-                  icon: Wallet,
-                },
-              ].map((opt) => {
+              {availablePaymentOptions.map((opt) => {
                 const Icon = opt.icon;
-                const active = paymentMethod === opt.id;
-                const disabled = opt.id === "Cash on Delivery" && Boolean(codDisabledReason);
+                const active = effectivePaymentMethod === opt.id;
+                const disabled = opt.disabled;
                 return (
                   <label
                     key={opt.id}
@@ -1859,28 +1652,14 @@ export default function CheckoutPage() {
                         <Icon className="h-3.5 w-3.5 text-gold" />
                         {opt.title}
                       </span>
-                      <p className="mt-0.5 text-ink-secondary">{opt.desc}</p>
+                      <p className="mt-0.5 text-ink-secondary">
+                        {opt.effectiveDesc}
+                      </p>
                     </div>
                   </label>
                 );
               })}
             </div>
-
-            {paymentMethod === "UPI / QR" && (
-              <div className="mt-4 rounded-xl border border-hairline bg-canvas p-4">
-                <label htmlFor="ck-upi" className="block text-xs font-semibold text-ink">
-                  UPI ID (Optional)
-                </label>
-                <input
-                  id="ck-upi"
-                  type="text"
-                  value={upiId}
-                  onChange={(e) => setUpiId(e.target.value)}
-                  placeholder="yourname@okaxis"
-                  className="mt-1.5 min-h-[44px] w-full max-w-sm rounded-lg border border-hairline bg-surface px-3 text-base sm:text-sm"
-                />
-              </div>
-            )}
 
             <div className="mt-4">
               <label htmlFor="ck-notes" className="block text-xs font-semibold text-ink">
@@ -1905,30 +1684,73 @@ export default function CheckoutPage() {
           </h2>
 
           <ul className="max-h-72 divide-y divide-hairline overflow-y-auto pr-1 thin-scroll">
-            {cart.map((item) => (
-              <li key={item.id} className="flex items-center gap-3 py-3 first:pt-0">
-                <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-champagne">
-                  <CatalogImage
-                    src={item.image}
-                    alt={item.name}
-                    fill
-                    sizes="48px"
-                    className="object-cover object-top"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-sans text-sm font-medium text-ink">
-                    {item.name}
-                  </p>
-                  <p className="text-xs text-ink-secondary">
-                    {item.size} · Qty {item.quantity}
-                  </p>
-                </div>
-                <span className="text-sm font-semibold text-ink tabular-nums">
-                  {formatQuoteMajor(item.price * item.quantity)}
-                </span>
-              </li>
-            ))}
+            {quote
+              ? quote.items.map((qItem) => {
+                  const matchedCart = cart.find(
+                    (c) =>
+                      c.id === qItem.cartItemId ||
+                      c.variantId === qItem.variantId,
+                  );
+                  return (
+                    <li
+                      key={qItem.cartItemId}
+                      className="flex items-center gap-3 py-3 first:pt-0"
+                    >
+                      <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-champagne">
+                        <CatalogImage
+                          src={matchedCart?.image || FALLBACK_PRODUCT_IMAGE}
+                          alt={qItem.productName}
+                          fill
+                          sizes="48px"
+                          className="object-cover object-top"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-sans text-sm font-medium text-ink">
+                          {qItem.productName}
+                        </p>
+                        <p className="text-xs text-ink-secondary">
+                          {qItem.size} · Qty {qItem.quantity}
+                        </p>
+                      </div>
+                      <span className="text-sm font-semibold text-ink tabular-nums">
+                        {formatQuoteMinor(qItem.lineSubtotalPaise)}
+                      </span>
+                    </li>
+                  );
+                })
+              : cart.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-center gap-3 py-3 first:pt-0"
+                  >
+                    <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-champagne">
+                      <CatalogImage
+                        src={item.image}
+                        alt={item.name}
+                        fill
+                        sizes="48px"
+                        className="object-cover object-top"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-sans text-sm font-medium text-ink">
+                        {item.name}
+                      </p>
+                      <p className="text-xs text-ink-secondary">
+                        {item.size} · Qty {item.quantity}
+                      </p>
+                    </div>
+                    <span className="text-sm font-semibold text-ink tabular-nums">
+                      {formatMoney(
+                        item.price * item.quantity,
+                        item.currencyCode,
+                        item.currencyMinorUnit,
+                        item.locale,
+                      )}
+                    </span>
+                  </li>
+                ))}
           </ul>
 
           {/* Server-validated promo field */}

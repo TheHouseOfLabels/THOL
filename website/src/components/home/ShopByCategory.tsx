@@ -4,16 +4,16 @@ import type { CategoryInfo } from "@/types/store";
 import { CatalogImage } from "@/components/ui/CatalogImage";
 
 const PRICE_TILES_IN = [
-  { label: "Under ₹15,000", href: "/collections?maxPricePaise=1500000" },
+  { label: "Under ₹15,000", href: "/collections?maxPricePaise=1499999" },
   {
-    label: "₹15,000 – ₹25,000",
-    href: "/collections?minPricePaise=1500000&maxPricePaise=2500000",
+    label: "₹15,000 – ₹24,999",
+    href: "/collections?minPricePaise=1500000&maxPricePaise=2499999",
   },
   {
-    label: "₹25,000 – ₹40,000",
-    href: "/collections?minPricePaise=2500000&maxPricePaise=4000000",
+    label: "₹25,000 – ₹39,999",
+    href: "/collections?minPricePaise=2500000&maxPricePaise=3999999",
   },
-  { label: "Above ₹40,000", href: "/collections?minPricePaise=4000000" },
+  { label: "₹40,000 & Above", href: "/collections?minPricePaise=4000000" },
 ];
 
 export function ShopByCategory({

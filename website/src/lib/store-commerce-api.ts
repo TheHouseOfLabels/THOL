@@ -403,6 +403,31 @@ export async function requestPasswordRecoveryBackendApi(input: {
   });
 }
 
+export function completePasswordResetBackendApi(
+  recoveryAccessToken: string,
+  newPassword: string,
+): Promise<{ updated: boolean; message: string }> {
+  return storeApiRequest<{ updated: boolean; message: string }>(
+    "/auth/reset-password",
+    {
+      method: "POST",
+      body: JSON.stringify({ newPassword }),
+      token: recoveryAccessToken,
+    },
+  );
+}
+
+export async function syncProfileBackendApi(
+  accessToken: string,
+  input: { fullName?: string; phone?: string | null } = {},
+): Promise<void> {
+  await storeApiRequest<unknown>("/auth/sync-profile", {
+    method: "POST",
+    body: JSON.stringify(input),
+    token: accessToken,
+  });
+}
+
 export async function fetchCustomerActorApi(token: string) {
   return storeApiRequest<AuthenticatedActorDto>("/auth/me", { token });
 }

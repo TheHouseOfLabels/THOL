@@ -62,13 +62,8 @@ export const metadata: Metadata = {
     "bridal wedding couture",
     "Amritsar designer boutique",
   ],
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     type: "website",
-    locale: "en_IN",
-    url: siteUrl,
     siteName: BRAND_INFO.name,
     title: "The House Of Labels | Luxury Indian Couture & Occasion Wear",
     description:

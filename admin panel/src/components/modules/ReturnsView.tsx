@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useAdmin } from "@/context/AdminContext";
 import { useStaffBackendSession } from "@/hooks/useStaffBackendSession";
-import { resolveMediaAssetUrl } from "@/lib/catalog-api";
+import { isMfaRequiredError, resolveMediaAssetUrl } from "@/lib/catalog-api";
 import { formatMoney, makeClientIdemKey, safeHttpsUrl } from "@/lib/format";
 import {
   createAdminReturnExchangeOrderApi,
@@ -112,6 +112,8 @@ export function ReturnsView() {
     "Approved return after atelier inspection",
   );
   const [confirmCloseTarget, setConfirmCloseTarget] =
+    useState<ReturnRequestAdminDto | null>(null);
+  const [confirmRefundTarget, setConfirmRefundTarget] =
     useState<ReturnRequestAdminDto | null>(null);
   const [exchangeModalTarget, setExchangeModalTarget] =
     useState<ReturnRequestAdminDto | null>(null);
@@ -294,7 +296,9 @@ export function ReturnsView() {
         );
       } catch (err) {
         pushToast(
-          "Refund Blocked (Requires aal2 MFA)",
+          isMfaRequiredError(err)
+            ? "Refund Blocked (Requires aal2 MFA)"
+            : "Refund Blocked",
           err instanceof Error ? err.message : undefined,
           "danger",
         );
@@ -312,15 +316,10 @@ export function ReturnsView() {
           exchangeModalTarget.id,
           { note: exchangeNote.trim() || undefined },
         );
-        const createdOrderId =
-          res.replacementOrderId ??
-          res.order?.id ??
-          res.replacementOrder?.id ??
-          null;
         const createdOrderNumber =
+          res.replacementOrderNumber ??
           res.order?.orderNumber ??
           res.replacementOrder?.orderNumber ??
-          createdOrderId ??
           "replacement order";
         setExchangeModalTarget(null);
         setExchangeNote("");
@@ -617,7 +616,14 @@ export function ReturnsView() {
                       <button
                         type="button"
                         disabled={
-                          mutating || activeLive.stage !== "inspection_approved"
+                          mutating ||
+                          !(
+                            activeLive.stage === "inspection_approved" ||
+                            activeLive.stage === "refund_pending" ||
+                            activeLive.stage === "closed"
+                          ) ||
+                          activeLive.inspectionStatus === "pending" ||
+                          activeLive.inspectionStatus === "damaged"
                         }
                         onClick={() => void handleRestock(activeLive)}
                         className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
@@ -656,24 +662,28 @@ export function ReturnsView() {
                       </Link>
                     )}
                   </div>
-                  {canRefund && !activeLive.refundId && (
-                    <div className="space-y-1.5 border-t border-hairline pt-2">
-                      <input
-                        type="text"
-                        value={refundReason}
-                        onChange={(e) => setRefundReason(e.target.value)}
-                        className="h-8 w-full rounded border border-hairline bg-surface px-2"
-                      />
-                      <button
-                        type="button"
-                        disabled={mutating}
-                        onClick={() => void handleInitiateRefund(activeLive)}
-                        className="w-full rounded-lg bg-garnet py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
-                      >
-                        Initiate Return Refund (Requires MFA)
-                      </button>
-                    </div>
-                  )}
+                  {canRefund &&
+                    !activeLive.refundId &&
+                    activeLive.requestType === "return" &&
+                    (activeLive.stage === "inspection_approved" ||
+                      activeLive.stage === "refund_pending") && (
+                      <div className="space-y-1.5 border-t border-hairline pt-2">
+                        <input
+                          type="text"
+                          value={refundReason}
+                          onChange={(e) => setRefundReason(e.target.value)}
+                          className="h-8 w-full rounded border border-hairline bg-surface px-2"
+                        />
+                        <button
+                          type="button"
+                          disabled={mutating}
+                          onClick={() => setConfirmRefundTarget(activeLive)}
+                          className="w-full rounded-lg bg-garnet py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
+                        >
+                          Initiate Return Refund (Requires MFA)
+                        </button>
+                      </div>
+                    )}
                 </div>
               </div>
 
@@ -730,6 +740,22 @@ export function ReturnsView() {
             }
           }}
           onCancel={() => setConfirmCloseTarget(null)}
+        />
+
+        <ConfirmDialog
+          open={Boolean(confirmRefundTarget)}
+          title={`Initiate Return Refund for ${confirmRefundTarget?.returnCode ?? ""}?`}
+          description={`This initiates a gateway/ledger refund for order ${confirmRefundTarget?.orderNumber ?? ""} with reason "${refundReason.trim() || "Approved atelier return refund"}".`}
+          confirmLabel="Confirm & Initiate Refund"
+          tone="danger"
+          onConfirm={() => {
+            const target = confirmRefundTarget;
+            setConfirmRefundTarget(null);
+            if (target) {
+              void handleInitiateRefund(target);
+            }
+          }}
+          onCancel={() => setConfirmRefundTarget(null)}
         />
 
         {exchangeModalTarget && (

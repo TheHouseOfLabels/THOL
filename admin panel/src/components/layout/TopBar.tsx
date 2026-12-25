@@ -87,6 +87,38 @@ export function TopBar({
     ? actor.email.slice(0, 2).toUpperCase()
     : "SI";
   const segments = pathname.split("/").filter(Boolean);
+  const quickActions = [
+    {
+      href: "/products/new",
+      label: "Create Product",
+      icon: Plus,
+      allowed: hasPermission("products", "create"),
+    },
+    {
+      href: "/inventory",
+      label: "Adjust Inventory Stock",
+      icon: Boxes,
+      allowed: hasPermission("inventory", "view"),
+    },
+    {
+      href: "/orders",
+      label: "View New Orders",
+      icon: ShoppingBag,
+      allowed: hasPermission("orders", "view"),
+    },
+    {
+      href: "/marketing",
+      label: "Create Coupon Code",
+      icon: Tag,
+      allowed: hasPermission("marketing", "create"),
+    },
+    {
+      href: "/support",
+      label: "Open Support Inbox",
+      icon: MessageSquare,
+      allowed: hasPermission("support", "view"),
+    },
+  ].filter((item) => item.allowed);
 
   return (
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-hairline bg-surface/95 px-4 backdrop-blur-sm sm:px-6">
@@ -170,63 +202,43 @@ export function TopBar({
         </button>
 
         {/* Quick Actions Dropdown */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => {
-              setQuickOpen((o) => !o);
-              setRoleMenuOpen(false);
-            }}
-            aria-expanded={quickOpen}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-obsidian px-3 text-xs font-semibold text-white transition hover:bg-ink-secondary"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Quick Action</span>
-          </button>
+        {quickActions.length > 0 && (
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setQuickOpen((o) => !o);
+                setRoleMenuOpen(false);
+              }}
+              aria-expanded={quickOpen}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-obsidian px-3 text-xs font-semibold text-white transition hover:bg-ink-secondary"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Quick Action</span>
+            </button>
 
-          {quickOpen && (
-            <div className="absolute right-0 top-11 z-40 w-56 rounded-xl border border-hairline bg-surface p-1.5 shadow-lg">
-              <p className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-                Operational Shortcuts
-              </p>
-              <Link
-                href="/products/new"
-                onClick={() => setQuickOpen(false)}
-                className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-ink hover:bg-subtle"
-              >
-                <Plus className="h-3.5 w-3.5 text-gold" /> Create Product
-              </Link>
-              <Link
-                href="/inventory"
-                onClick={() => setQuickOpen(false)}
-                className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-ink hover:bg-subtle"
-              >
-                <Boxes className="h-3.5 w-3.5 text-gold" /> Adjust Inventory Stock
-              </Link>
-              <Link
-                href="/orders"
-                onClick={() => setQuickOpen(false)}
-                className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-ink hover:bg-subtle"
-              >
-                <ShoppingBag className="h-3.5 w-3.5 text-gold" /> View New Orders
-              </Link>
-              <Link
-                href="/marketing"
-                onClick={() => setQuickOpen(false)}
-                className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-ink hover:bg-subtle"
-              >
-                <Tag className="h-3.5 w-3.5 text-gold" /> Create Coupon Code
-              </Link>
-              <Link
-                href="/support"
-                onClick={() => setQuickOpen(false)}
-                className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-ink hover:bg-subtle"
-              >
-                <MessageSquare className="h-3.5 w-3.5 text-gold" /> Open Support Inbox
-              </Link>
-            </div>
-          )}
-        </div>
+            {quickOpen && (
+              <div className="absolute right-0 top-11 z-40 w-56 rounded-xl border border-hairline bg-surface p-1.5 shadow-lg">
+                <p className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                  Operational Shortcuts
+                </p>
+                {quickActions.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setQuickOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-ink hover:bg-subtle"
+                    >
+                      <Icon className="h-3.5 w-3.5 text-gold" /> {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Security / MFA Trigger */}
         {actor && (

@@ -14,6 +14,7 @@ import {
   ArrowDown,
   ArrowUp,
   Edit3,
+  ExternalLink,
   Eye,
   EyeOff,
   FolderTree,
@@ -38,6 +39,7 @@ import {
   updateAdminCollectionApi,
 } from "@/lib/catalog-api";
 import { StaffApiSessionBanner } from "@/components/modules/StaffApiSessionBanner";
+import { ADMIN_BRAND } from "@/lib/tokens";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -800,9 +802,9 @@ export function CategoriesCollectionsView() {
                   className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-2.5"
                 >
                   <option value="manual">Manual Curated Selection</option>
-                  <option value="automated">
-                    Automated Rule Selection (Future Phase)
-                  </option>
+                  {editingCol.selectionMode === "automated" && (
+                    <option value="automated">Automated (Legacy)</option>
+                  )}
                 </select>
               </div>
               <div className="flex items-center gap-4 sm:col-span-2">
@@ -913,6 +915,19 @@ export function CategoriesCollectionsView() {
             <p className="mt-1 text-xs text-ink-secondary">
               {previewCol.description}
             </p>
+            <a
+              href={`${(
+                process.env.NEXT_PUBLIC_STOREFRONT_URL ||
+                (process.env.NODE_ENV === "production"
+                  ? ADMIN_BRAND.storefrontUrl
+                  : "http://localhost:3000")
+              ).replace(/\/+$/, "")}/collections/${encodeURIComponent(previewCol.slug)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-obsidian underline underline-offset-4 hover:text-gold"
+            >
+              Open Collection on Storefront <ExternalLink className="h-3.5 w-3.5" />
+            </a>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {products
                 .filter((p) => (previewCol.productIds ?? []).includes(p.id))

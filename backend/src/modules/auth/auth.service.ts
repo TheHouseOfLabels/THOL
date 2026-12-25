@@ -12,15 +12,19 @@ import type {
   ChangePasswordInput,
   CustomerRegisterInput,
   CustomerLoginInput,
+  LogoutInput,
   PasswordResetRequestInput,
+  PasswordUpdateInput,
   PermissionAction,
   PermissionKey,
   PermissionModule,
+  RefreshTokenInput,
   ResendVerificationInput,
   SyncProfileInput,
 } from "@thol/contracts";
 import { formatPermissionKey } from "@thol/contracts";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
 import { and, eq, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { BackendEnv } from "../../config/env.schema";
 import { DatabaseService, type DrizzleDb } from "../../database/database.service";
@@ -396,9 +400,16 @@ export class AuthService {
       });
     }
 
-    const allowedOrigins = new Set<string>(
-      this.configService.get("resolvedAllowedOrigins", { infer: true }),
-    );
+    const allowedOrigins = new Set<string>();
+    for (const rawOrigin of this.configService.get("resolvedAllowedOrigins", {
+      infer: true,
+    })) {
+      try {
+        allowedOrigins.add(new URL(rawOrigin).origin);
+      } catch {
+        // Ignore malformed configured origin
+      }
+    }
     const storefrontUrl = this.configService.get("STOREFRONT_PUBLIC_URL", {
       infer: true,
     });
@@ -450,7 +461,7 @@ export class AuthService {
     if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
       this.logger.log("Skipped duplicate customer registration (existing account)");
       return {
-        userId: "",
+        userId: randomUUID(),
         email: normalizedEmail,
         verificationRequired: true,
       };
@@ -664,6 +675,154 @@ export class AuthService {
       changed: true,
       message: "Your password has been updated successfully.",
     };
+  }
+
+  async resetPassword(
+    actor: AuthenticatedActorDto,
+    input: PasswordUpdateInput,
+  ) {
+    const adminClient = this.getServiceRoleSupabaseClient();
+    const { error } = await adminClient.auth.admin.updateUserById(
+      actor.userId,
+      { password: input.newPassword },
+    );
+    if (error) {
+      this.logger.warn(`Recovery password update failed: ${error.message}`);
+      throw new BadRequestException({
+        code: "BAD_REQUEST",
+        message:
+          "Unable to update password. Please verify password requirements and try again.",
+      });
+    }
+
+    const emailId = await this.notificationsService.recordEmailEventTx(
+      this.dbService.db,
+      {
+        idempotencyKey: `auth:pw-reset:${actor.userId}:${Date.now()}`,
+        templateKey: "account_security",
+        category: "transactional",
+        recipientEmail: actor.email,
+        variables: {
+          customerName: actor.email.split("@")[0] ?? "Patron",
+          subject: "Your Password Was Reset — The House Of Labels",
+          message:
+            "Your account password was reset using a verified recovery link. If you did not make this change, please contact support immediately.",
+        },
+      },
+    );
+    await this.notificationsService.dispatchOutboxAfterCommit([emailId]);
+
+    return {
+      updated: true,
+      message: "Password updated successfully. You can now sign in.",
+    };
+  }
+
+  async refreshSession(input: RefreshTokenInput) {
+    const url = this.configService
+      .get("SUPABASE_URL", { infer: true })
+      .replace(/\/+$/, "");
+    const anonKey = this.configService.get("SUPABASE_ANON_KEY", {
+      infer: true,
+    });
+    if (!anonKey || anonKey.startsWith("replace-with-")) {
+      throw new ServiceUnavailableException({
+        code: "SERVICE_UNAVAILABLE",
+        message:
+          "Supabase public authentication client is not configured in this environment",
+      });
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(
+        `${url}/auth/v1/token?grant_type=refresh_token`,
+        {
+          method: "POST",
+          headers: {
+            apikey: anonKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ refresh_token: input.refreshToken }),
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Supabase refresh request failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      throw new ServiceUnavailableException({
+        code: "SERVICE_UNAVAILABLE",
+        message: "Authentication service is temporarily unavailable",
+      });
+    }
+
+    const payload = (await response.json().catch(() => ({}))) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_at?: number | null;
+      expires_in?: number | null;
+      token_type?: string;
+      user?: { id?: string; email?: string };
+    };
+
+    if (
+      !response.ok ||
+      typeof payload.access_token !== "string" ||
+      typeof payload.refresh_token !== "string" ||
+      typeof payload.user?.id !== "string"
+    ) {
+      throw new UnauthorizedException({
+        code: "UNAUTHORIZED",
+        message: "Invalid or expired refresh token",
+      });
+    }
+
+    const expiresAt =
+      typeof payload.expires_at === "number"
+        ? payload.expires_at
+        : typeof payload.expires_in === "number"
+          ? Math.floor(Date.now() / 1000) + payload.expires_in
+          : null;
+
+    return {
+      accessToken: payload.access_token,
+      refreshToken: payload.refresh_token,
+      expiresAt,
+      tokenType: payload.token_type ?? "bearer",
+      userId: payload.user.id,
+      email: (payload.user.email ?? "").toLowerCase(),
+    };
+  }
+
+  async logout(authHeader?: string, _input?: LogoutInput) {
+    const token = authHeader?.startsWith("Bearer ")
+      ? authHeader.slice("Bearer ".length).trim()
+      : "";
+    if (token) {
+      const url = this.configService
+        .get("SUPABASE_URL", { infer: true })
+        .replace(/\/+$/, "");
+      const anonKey = this.configService.get("SUPABASE_ANON_KEY", {
+        infer: true,
+      });
+      if (anonKey && !anonKey.startsWith("replace-with-")) {
+        await fetch(`${url}/auth/v1/logout`, {
+          method: "POST",
+          headers: {
+            apikey: anonKey,
+            Authorization: `Bearer ${token}`,
+          },
+          signal: AbortSignal.timeout(5_000),
+        }).catch((err) => {
+          this.logger.debug(
+            `Best-effort Supabase logout failed: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        });
+      }
+    }
+
+    return { loggedOut: true };
   }
 }
 

@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { useMarket } from "@/context/MarketContext";
 import { requestPasswordRecoveryBackendApi } from "@/lib/store-commerce-api";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 
 export default function ForgotPasswordPage() {
+  const { buildMarketPath } = useMarket();
   const [stage, setStage] = useState<"request" | "done">("request");
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -26,7 +28,7 @@ export default function ForgotPasswordPage() {
         email: email.trim(),
         redirectTo:
           typeof window !== "undefined"
-            ? `${window.location.origin}/login`
+            ? `${window.location.origin}${buildMarketPath("/reset-password")}`
             : undefined,
       });
       setNotice(res.message);
@@ -95,7 +97,7 @@ export default function ForgotPasswordPage() {
                 `If an account exists for ${email}, password recovery instructions have been sent to your email.`}
             </p>
             <Link
-              href="/login"
+              href={buildMarketPath("/login")}
               className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md bg-obsidian py-3 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
             >
               Return to Sign In
@@ -105,7 +107,7 @@ export default function ForgotPasswordPage() {
 
         <div className="mt-6 border-t border-hairline pt-5 text-center text-xs text-ink-secondary">
           Remembered your password?{" "}
-          <Link href="/login" className="font-semibold text-ink underline underline-offset-4 hover:text-gold">
+          <Link href={buildMarketPath("/login")} className="font-semibold text-ink underline underline-offset-4 hover:text-gold">
             Sign In
           </Link>
         </div>

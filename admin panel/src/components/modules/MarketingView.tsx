@@ -15,6 +15,7 @@ import {
   minorUnitStep,
   parseStrictInt,
   parseStrictNumber,
+  safeIsoTimestamp,
 } from "@/lib/format";
 import {
   createAdminCouponApi,
@@ -144,10 +145,10 @@ export function MarketingView() {
       );
       return;
     }
-    if (liveDraft.discountType === "percentage" && parsedDiscountVal > 100) {
+    if (liveDraft.discountType === "percentage" && parsedDiscountVal > 90) {
       pushToast(
         "Invalid percentage",
-        "Percentage discount cannot exceed 100%.",
+        "Percentage coupon discount cannot exceed 90%.",
         "danger",
       );
       return;
@@ -169,11 +170,11 @@ export function MarketingView() {
         : parseStrictNumber(liveDraft.maxDiscountRupees);
     if (
       liveDraft.maxDiscountRupees !== "" &&
-      (parsedMaxDiscount === null || parsedMaxDiscount < 0)
+      (parsedMaxDiscount === null || parsedMaxDiscount <= 0)
     ) {
       pushToast(
         "Invalid max discount cap",
-        "Max cap must be a finite non-negative number.",
+        "Max discount cap must be a finite amount greater than 0.",
         "danger",
       );
       return;
@@ -209,6 +210,41 @@ export function MarketingView() {
       return;
     }
 
+    const parsedStartsAt = liveDraft.startsAt
+      ? safeIsoTimestamp(liveDraft.startsAt)
+      : null;
+    if (liveDraft.startsAt && !parsedStartsAt) {
+      pushToast(
+        "Invalid start date",
+        "Enter a valid coupon start date.",
+        "danger",
+      );
+      return;
+    }
+    const parsedExpiresAt = liveDraft.expiresAt
+      ? safeIsoTimestamp(liveDraft.expiresAt)
+      : null;
+    if (liveDraft.expiresAt && !parsedExpiresAt) {
+      pushToast(
+        "Invalid expiry date",
+        "Enter a valid coupon expiry date.",
+        "danger",
+      );
+      return;
+    }
+    if (
+      parsedStartsAt &&
+      parsedExpiresAt &&
+      new Date(parsedStartsAt) >= new Date(parsedExpiresAt)
+    ) {
+      pushToast(
+        "Invalid validity window",
+        "Coupon expiry date must be after start date.",
+        "danger",
+      );
+      return;
+    }
+
     setSavingCoupon(true);
     try {
       const discountValue =
@@ -238,12 +274,8 @@ export function MarketingView() {
           maxDiscountPaise,
           usageLimit: parsedUsageLimit,
           perCustomerLimit: parsedPerCustomerLimit,
-          startsAt: liveDraft.startsAt
-            ? new Date(liveDraft.startsAt).toISOString()
-            : null,
-          expiresAt: liveDraft.expiresAt
-            ? new Date(liveDraft.expiresAt).toISOString()
-            : null,
+          startsAt: parsedStartsAt,
+          expiresAt: parsedExpiresAt,
           marketScope: liveDraft.marketScope,
           allowedCountryCodes,
           currencyCode: couponCurrency || null,
@@ -261,12 +293,8 @@ export function MarketingView() {
           maxDiscountPaise,
           usageLimit: parsedUsageLimit,
           perCustomerLimit: parsedPerCustomerLimit,
-          startsAt: liveDraft.startsAt
-            ? new Date(liveDraft.startsAt).toISOString()
-            : null,
-          expiresAt: liveDraft.expiresAt
-            ? new Date(liveDraft.expiresAt).toISOString()
-            : null,
+          startsAt: parsedStartsAt,
+          expiresAt: parsedExpiresAt,
           applicableProductIds: [],
           applicableCategoryIds: [],
           applicableCollectionIds: [],
@@ -637,7 +665,8 @@ export function MarketingView() {
                           inferMinorUnit(liveDraft.currencyCode || "INR"),
                         )
                   }
-                  min={0}
+                  min={liveDraft.discountType === "percentage" ? 1 : 0}
+                  max={liveDraft.discountType === "percentage" ? 90 : undefined}
                   value={liveDraft.discountValueInput}
                   onChange={(e) =>
                     setLiveDraft({

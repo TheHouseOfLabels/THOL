@@ -67,6 +67,7 @@ import {
   setDefaultCustomerAddressApi,
   setStoreAuthExpiredHandler,
   setStoredCustomerToken,
+  syncProfileBackendApi,
   updateCustomerAddressApi,
   updateCustomerProfileApi,
   updateStoreCartItemApi,
@@ -162,7 +163,6 @@ interface StoreContextValue {
     emailOverride?: string,
     nameOverride?: string,
   ) => Promise<void>;
-  loginDemoUser: (email?: string, name?: string) => void;
   logoutDemoUser: () => void;
   updateProfile: (patch: Partial<UserProfile>) => Promise<boolean>;
   addAddress: (addr: Omit<SavedAddress, "id">) => Promise<boolean>;
@@ -170,12 +170,8 @@ interface StoreContextValue {
   deleteAddress: (id: string) => Promise<void>;
   setDefaultAddress: (id: string) => Promise<void>;
   recordCreatedOrder: (dto: OrderPublicDto) => OrderRecord;
-  placeDemoOrder: (
-    order: Omit<OrderRecord, "id" | "reference" | "placedAt" | "timeline">,
-  ) => OrderRecord;
   requestOrderReturn: (orderId: string) => void;
   cancelOrder: (orderRef: string, reason?: string) => Promise<void>;
-  cancelDemoOrder: (orderId: string) => void;
 
   savedPincode: string;
   setSavedPincode: (pin: string) => void;
@@ -221,6 +217,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   ]);
   const [couponCode, setCouponCode] = useState<string>("");
   const [couponDiscountPaise, setCouponDiscountPaise] = useState<number>(0);
+  const couponCodeRef = useRef<string>("");
+  const couponValidationSeqRef = useRef(0);
   const [savedPincode, setSavedPincode] = useState<string>("143001");
 
   const [profile, setProfile] = useState<UserProfile>(EMPTY_PROFILE);
@@ -232,6 +230,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     profileRef.current = profile;
   }, [profile]);
+
+  useEffect(() => {
+    couponCodeRef.current = couponCode;
+  }, [couponCode]);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -424,6 +426,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const onMarketChanged = () => {
+      couponValidationSeqRef.current += 1;
+      couponCodeRef.current = "";
       setCouponCode("");
       setCouponDiscountPaise(0);
       void syncFromBackend(customerToken);
@@ -432,6 +436,49 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () =>
       window.removeEventListener("thol:market-changed", onMarketChanged);
   }, [customerToken, syncFromBackend]);
+
+  const revalidateActiveCoupon = useCallback(
+    async (nextCart: StoreCartDto, token: string | null) => {
+      const activeCode = couponCodeRef.current;
+      if (!activeCode) return;
+      const seq = ++couponValidationSeqRef.current;
+
+      if (nextCart.items.length === 0) {
+        couponCodeRef.current = "";
+        setCouponCode("");
+        setCouponDiscountPaise(0);
+        pushToast(
+          "Promo Code Removed",
+          `${activeCode} was removed because your shopping bag is empty.`,
+        );
+        return;
+      }
+
+      try {
+        const res = await validateStoreCouponApi(activeCode, token);
+        if (
+          seq !== couponValidationSeqRef.current ||
+          couponCodeRef.current !== activeCode
+        ) {
+          return;
+        }
+        if (res.valid) {
+          setCouponDiscountPaise(res.discountPaise);
+        } else {
+          couponCodeRef.current = "";
+          setCouponCode("");
+          setCouponDiscountPaise(0);
+          pushToast(
+            "Promo Code Removed",
+            res.message || `${activeCode} is no longer eligible for your bag.`,
+          );
+        }
+      } catch {
+        // Keep existing coupon display on transient validation network errors; checkout quote re-verifies.
+      }
+    },
+    [pushToast],
+  );
 
   const addToCart = useCallback(
     async (
@@ -474,6 +521,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           `${product.name} · Size ${size}`,
           "gold",
         );
+        void revalidateActiveCoupon(updated, customerToken);
         return true;
       } catch (err) {
         pushToast(
@@ -487,7 +535,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setCartLoading(false);
       }
     },
-    [customerToken, pushToast],
+    [customerToken, pushToast, revalidateActiveCoupon],
   );
 
   const updateCartQuantity = useCallback(
@@ -497,6 +545,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (quantity <= 0) {
           const updated = await removeStoreCartItemApi(itemId, customerToken);
           setCartDto(updated);
+          void revalidateActiveCoupon(updated, customerToken);
           return;
         }
         const updated = await updateStoreCartItemApi(
@@ -505,6 +554,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           customerToken,
         );
         setCartDto(updated);
+        void revalidateActiveCoupon(updated, customerToken);
       } catch (err) {
         pushToast(
           "Quantity Update Failed",
@@ -515,7 +565,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setCartLoading(false);
       }
     },
-    [customerToken, pushToast, syncFromBackend],
+    [customerToken, pushToast, revalidateActiveCoupon, syncFromBackend],
   );
 
   const removeFromCart = useCallback(
@@ -524,6 +574,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       try {
         const updated = await removeStoreCartItemApi(itemId, customerToken);
         setCartDto(updated);
+        void revalidateActiveCoupon(updated, customerToken);
       } catch (err) {
         pushToast(
           "Removal Failed",
@@ -533,7 +584,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setCartLoading(false);
       }
     },
-    [customerToken, pushToast],
+    [customerToken, pushToast, revalidateActiveCoupon],
   );
 
   const clearCart = useCallback(async () => {
@@ -541,6 +592,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       const updated = await clearStoreCartApi(customerToken);
       setCartDto(updated);
+      couponValidationSeqRef.current += 1;
+      couponCodeRef.current = "";
       setCouponCode("");
       setCouponDiscountPaise(0);
     } catch {
@@ -556,13 +609,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!trimmed) {
         return { ok: false, message: "Enter a promo code to apply." };
       }
+      const seq = ++couponValidationSeqRef.current;
       try {
         const res = await validateStoreCouponApi(trimmed, customerToken);
+        if (seq !== couponValidationSeqRef.current) {
+          return { ok: res.valid, message: res.message };
+        }
         if (res.valid) {
+          couponCodeRef.current = res.code;
           setCouponCode(res.code);
           setCouponDiscountPaise(res.discountPaise);
           return { ok: true, message: res.message };
         }
+        couponCodeRef.current = "";
         setCouponCode("");
         setCouponDiscountPaise(0);
         return { ok: false, message: res.message };
@@ -578,6 +637,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const removeCoupon = useCallback(() => {
+    couponValidationSeqRef.current += 1;
+    couponCodeRef.current = "";
     setCouponCode("");
     setCouponDiscountPaise(0);
   }, []);
@@ -690,6 +751,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           "Item moved from wishlist into your bag.",
           "gold",
         );
+        void revalidateActiveCoupon(res.cart, customerToken);
         return true;
       } catch (err) {
         pushToast(
@@ -704,7 +766,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setWishlistLoading(false);
       }
     },
-    [customerToken, pushToast],
+    [customerToken, pushToast, revalidateActiveCoupon],
   );
 
   const markViewed = useCallback((productId: number) => {
@@ -748,6 +810,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         name: nameOverride || p.name,
       }));
 
+      // Sync customer profile & link any pre-registration guest history before fetching orders/returns/support.
+      const trimmedName = nameOverride?.trim();
+      await syncProfileBackendApi(
+        accessToken,
+        trimmedName && trimmedName.length >= 2 ? { fullName: trimmedName } : {},
+      ).catch(() => undefined);
+
       // Merge any anonymous guest bag & wishlist seamlessly into customer account
       const [mergedCart, mergedWishlist] = await Promise.all([
         mergeStoreCartApi(accessToken),
@@ -766,25 +835,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [pushToast, syncFromBackend],
   );
 
-  const loginDemoUser = useCallback(
-    (email?: string, name?: string) => {
-      setIsLoggedIn(true);
-      if (email || name) {
-        setProfile((p) => ({
-          ...p,
-          email: email || p.email,
-          name: name || p.name,
-        }));
-      }
-      pushToast(
-        "Signed in to Demo Preview",
-        "Guest cart remains persisted on PostgreSQL; connect customer JWT for cross-device sync.",
-        "success",
-      );
-    },
-    [pushToast],
-  );
-
   const logoutDemoUser = useCallback(() => {
     clearStoredCustomerToken();
     authExpiryInFlightRef.current = false;
@@ -795,6 +845,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setOrders([]);
     setCartDto(null);
     setWishlistDto(null);
+    couponValidationSeqRef.current += 1;
+    couponCodeRef.current = "";
     setCouponCode("");
     setCouponDiscountPaise(0);
     setRecentlyViewed([]);
@@ -1012,69 +1064,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  const placeDemoOrder = useCallback(
-    (
-      orderData: Omit<OrderRecord, "id" | "reference" | "placedAt" | "timeline">,
-    ) => {
-      const num = Math.floor(1000 + Math.random() * 9000);
-      const ref = `THOL-2026-${num}`;
-      const nowLabel = new Date().toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      });
-      const newOrder: OrderRecord = {
-        ...orderData,
-        id: `ord-${Date.now()}`,
-        reference: ref,
-        placedAt: nowLabel,
-        timeline: [
-          {
-            status: "Order Placed",
-            timestamp: `${nowLabel}, Just now`,
-            location: "Online Storefront (Demo)",
-            detail: `Order ${ref} received via ${orderData.paymentMethod}.`,
-            completed: true,
-            current: true,
-          },
-          {
-            status: "Atelier Quality & Steam Check",
-            timestamp: "Pending",
-            location: "Amritsar Atelier, Punjab",
-            detail:
-              "Hand-inspection of embroidery, finishing & muslin garment bag packing.",
-            completed: false,
-          },
-          {
-            status: "Dispatched",
-            timestamp: "Pending",
-            location: "Amritsar Hub",
-            detail: "Insured courier pickup & AWB tracking activation.",
-            completed: false,
-          },
-          {
-            status: "In Transit",
-            timestamp: "Pending",
-            location: orderData.shippingAddress.city,
-            detail: "En route to destination city.",
-            completed: false,
-          },
-          {
-            status: "Delivered",
-            timestamp: "Pending",
-            location: orderData.shippingAddress.city,
-            detail: "Handover at recipient address.",
-            completed: false,
-          },
-        ],
-      };
-      setOrders((prev) => [newOrder, ...prev]);
-      void clearCart();
-      return newOrder;
-    },
-    [clearCart],
-  );
-
   const requestOrderReturn = useCallback(
     (orderId: string) => {
       setOrders((prev) =>
@@ -1084,7 +1073,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       );
       pushToast(
         "Return Request Logged (Demo)",
-        "Our Amritsar concierge team responds within 24 hours for 3-day eligible returns.",
+        "Our Amritsar concierge team responds within 24 hours for eligible returns.",
         "gold",
       );
     },
@@ -1114,13 +1103,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [customerToken, pushToast],
-  );
-
-  const cancelDemoOrder = useCallback(
-    (orderId: string) => {
-      void cancelOrder(orderId);
-    },
-    [cancelOrder],
   );
 
   const cart = useMemo(
@@ -1210,7 +1192,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     addresses,
     orders,
     connectCustomerSession,
-    loginDemoUser,
     logoutDemoUser,
     updateProfile,
     addAddress,
@@ -1218,10 +1199,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     deleteAddress,
     setDefaultAddress,
     recordCreatedOrder,
-    placeDemoOrder,
     requestOrderReturn,
     cancelOrder,
-    cancelDemoOrder,
     savedPincode,
     setSavedPincode,
     toasts,

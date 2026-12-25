@@ -20,7 +20,10 @@ import {
   products,
 } from "../../database/schema";
 import { AuditService } from "../audit/audit.service";
-import { recordSlugChangeRedirect } from "./catalog-mapper";
+import {
+  invalidateCategoryCache,
+  recordSlugChangeRedirect,
+} from "./catalog-mapper";
 
 @Injectable()
 export class CatalogCategoriesService {
@@ -31,6 +34,7 @@ export class CatalogCategoriesService {
   ) {}
 
   private async invalidateCatalogCaches(): Promise<void> {
+    invalidateCategoryCache();
     await Promise.all([
       this.hotCache.invalidatePrefix("catalog:list:"),
       this.hotCache.invalidatePrefix("catalog:pdp:"),

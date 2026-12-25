@@ -149,6 +149,7 @@ async function buildSitemapEntries(): Promise<{
     let totalPages = 1;
     while (page <= totalPages && page <= 20) {
       const res = await fetchStoreProducts({
+        country: "IN",
         page,
         limit: 100,
         sort: "newest",

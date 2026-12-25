@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, UsePipes } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Post, Req, UsePipes } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
@@ -10,8 +10,14 @@ import {
   customerLoginSchema,
   type CustomerRegisterInput,
   customerRegisterSchema,
+  type LogoutInput,
+  logoutSchema,
   type PasswordResetRequestInput,
   passwordResetRequestSchema,
+  type PasswordUpdateInput,
+  passwordUpdateSchema,
+  type RefreshTokenInput,
+  refreshTokenSchema,
   type ResendVerificationInput,
   resendVerificationSchema,
   type SyncProfileInput,
@@ -105,11 +111,48 @@ export class AuthController {
     return this.authService.resendVerification(body);
   }
 
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post("refresh")
+  @UsePipes(new ZodValidationPipe(refreshTokenSchema))
+  @ApiOperation({ summary: "Exchange a Supabase refresh token for a fresh access token pair" })
+  refresh(@Body() body: RefreshTokenInput) {
+    return this.authService.refreshSession(body);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post("logout")
+  @ApiOperation({ summary: "Revoke active Supabase session token (best-effort) and complete logout" })
+  logout(
+    @Headers("authorization") authorization: string | undefined,
+    @Body(new ZodValidationPipe(logoutSchema)) body: LogoutInput,
+  ) {
+    return this.authService.logout(authorization, body);
+  }
+
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post("reset-password")
+  @ApiOperation({ summary: "Complete password recovery using a valid Supabase recovery Bearer JWT" })
+  resetPassword(
+    @CurrentActor() actor: AuthenticatedActorDto,
+    @Body(new ZodValidationPipe(passwordUpdateSchema))
+    body: PasswordUpdateInput,
+  ) {
+    return this.authService.resetPassword(actor, body);
+  }
+
   @ApiBearerAuth()
   @Get("me")
   @ApiOperation({ summary: "Return verified actor identity, role, and DB-backed permissions" })
-  me(@CurrentActor() actor: AuthenticatedActorDto) {
-    return actor;
+  me(@CurrentActor() actor: AuthenticatedActorDto): AuthenticatedActorDto {
+    return {
+      ...actor,
+      mfaEnforcementMode: this.configService.get("MFA_ENFORCEMENT_MODE", {
+        infer: true,
+      }),
+    };
   }
 
   @ApiBearerAuth()

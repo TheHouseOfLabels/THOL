@@ -44,11 +44,13 @@ import type {
 } from "@thol/contracts";
 import { isSafeRelativePath } from "@thol/contracts";
 import {
+  AdminApiError,
   adminApiRequest,
   getApiBaseUrl,
   getApiOrigin,
   getStoredStaffToken,
   handleStaffAuthExpired,
+  refreshStaffAccessToken,
 } from "./catalog-api";
 
 function unwrapPaginated<T>(raw: unknown): ApiPaginatedEnvelope<T> {
@@ -581,29 +583,59 @@ export async function downloadAdminAnalyticsCsvApi(
   query: Partial<AnalyticsQueryInput> = {},
 ): Promise<void> {
   const base = getApiBaseUrl();
-  const token = getStoredStaffToken();
+  let token = getStoredStaffToken();
+  if (!token) {
+    token = await refreshStaffAccessToken();
+  }
+  if (!token) {
+    handleStaffAuthExpired();
+    throw new AdminApiError(
+      401,
+      "UNAUTHORIZED",
+      "Sign in with a verified staff session to export analytics reports.",
+    );
+  }
   const qs = buildAnalyticsQs(query);
-  const resp = await fetch(
-    `${base}/admin/analytics/export/${encodeURIComponent(reportType)}${qs ? `?${qs}` : ""}`,
-    {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    },
-  );
+  const url = `${base}/admin/analytics/export/${encodeURIComponent(reportType)}${qs ? `?${qs}` : ""}`;
+  let resp = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (resp.status === 401) {
+    const refreshed = await refreshStaffAccessToken();
+    if (refreshed) {
+      resp = await fetch(url, {
+        headers: { Authorization: `Bearer ${refreshed}` },
+        cache: "no-store",
+      });
+    }
+  }
   if (resp.status === 401) {
     handleStaffAuthExpired();
-    throw new Error("Session expired. Please sign in again.");
+    throw new AdminApiError(
+      401,
+      "UNAUTHORIZED",
+      "Session expired. Please sign in again.",
+    );
   }
   if (!resp.ok) {
-    throw new Error(`Export failed with HTTP ${resp.status}`);
+    const errJson = (await resp.json().catch(() => null)) as {
+      error?: { code?: string; message?: string };
+    } | null;
+    throw new AdminApiError(
+      resp.status,
+      errJson?.error?.code ?? "BAD_REQUEST",
+      errJson?.error?.message ?? `Export failed with HTTP ${resp.status}`,
+    );
   }
   const blob = await resp.blob();
-  const url = URL.createObjectURL(blob);
+  const objectUrl = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url;
+  a.href = objectUrl;
   a.download = `thol-${reportType}-report.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
 

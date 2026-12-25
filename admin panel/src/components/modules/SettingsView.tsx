@@ -1,16 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type {
-  EmailDeliveryStatus,
-  EmailEventDto,
-  LegacyRedirectDto,
-  NotificationChannelPolicyDto,
-  PrimaryPaymentGateway,
-  RedirectEntityType,
-  StoreSettingsDto,
-  TaxClassDto,
-  TaxPricingMode,
+import {
+  paiseToRupees,
+  PHONE_REGEX,
+  type EmailDeliveryStatus,
+  type EmailEventDto,
+  type LegacyRedirectDto,
+  type NotificationChannelPolicyDto,
+  type PrimaryPaymentGateway,
+  type RedirectEntityType,
+  type StoreSettingsDto,
+  type TaxClassDto,
+  type TaxPricingMode,
 } from "@thol/contracts";
 import {
   AlertTriangle,
@@ -29,6 +31,8 @@ import {
   createAdminRedirectApi,
   deleteAdminRedirectApi,
   fetchAdminRedirectsApi,
+  isMfaRequiredError,
+  isMfaStrictModeOff,
 } from "@/lib/catalog-api";
 import {
   createAdminTaxClassApi,
@@ -41,7 +45,7 @@ import {
   updateAdminStoreSettingsApi,
   updateAdminTaxClassApi,
 } from "@/lib/orders-payments-api";
-import { parseStrictInt } from "@/lib/format";
+import { formatINR, parseStrictInt } from "@/lib/format";
 import { MarketsSettingsPanel } from "@/components/modules/MarketsSettingsPanel";
 import { StaffApiSessionBanner } from "@/components/modules/StaffApiSessionBanner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -76,6 +80,10 @@ export function SettingsView() {
   const isLiveMode = Boolean(actor);
   const canView = isLiveMode ? hasPermission("settings", "view") : true;
   const canEdit = isLiveMode && hasPermission("settings", "edit");
+  const canViewOrders = isLiveMode && hasPermission("orders", "view");
+  const canRetryEmails = isLiveMode && hasPermission("orders", "edit");
+  const canEditRedirects = isLiveMode && hasPermission("products", "edit");
+  const mfaEnforced = !isMfaStrictModeOff(actor);
 
   const [tab, setTab] = useState<SettingsTab>("store");
   const [liveSettings, setLiveSettings] = useState<StoreSettingsDto | null>(null);
@@ -271,6 +279,26 @@ export function SettingsView() {
       return true;
     };
 
+    const trimmedStoreName = liveSettings.storeName.trim();
+    if (trimmedStoreName.length < 2 || trimmedStoreName.length > 120) {
+      pushToast(
+        "Invalid Store Name",
+        "Store name must be between 2 and 120 characters.",
+        "danger",
+      );
+      return;
+    }
+
+    const trimmedPhone = liveSettings.supportPhone?.trim() || null;
+    if (trimmedPhone && !PHONE_REGEX.test(trimmedPhone)) {
+      pushToast(
+        "Invalid Support Phone",
+        "Enter a valid phone number (7–20 digits, spaces, +, -, or parentheses).",
+        "danger",
+      );
+      return;
+    }
+
     if (
       !validateNonNegInt(liveSettings.lowStockThreshold, "Low stock threshold", true) ||
       !validateNonNegInt(liveSettings.shippingFeePaise, "Standard shipping fee") ||
@@ -284,12 +312,33 @@ export function SettingsView() {
       return;
     }
 
+    if (liveSettings.lowStockThreshold > 500) {
+      pushToast(
+        "Invalid Low Stock Threshold",
+        "Low stock threshold must be between 0 and 500.",
+        "danger",
+      );
+      return;
+    }
+
+    if (
+      liveSettings.defaultReturnWindowDays !== null &&
+      liveSettings.defaultReturnWindowDays > 90
+    ) {
+      pushToast(
+        "Invalid Return Window",
+        "Default return window must be between 0 and 90 days.",
+        "danger",
+      );
+      return;
+    }
+
     setSaving(true);
     try {
       const updated = await updateAdminStoreSettingsApi({
-        storeName: liveSettings.storeName,
+        storeName: trimmedStoreName,
         supportEmail: liveSettings.supportEmail,
-        supportPhone: liveSettings.supportPhone,
+        supportPhone: trimmedPhone,
         lowStockThreshold: liveSettings.lowStockThreshold,
         gstin: liveSettings.gstin,
         taxPricingMode: liveSettings.taxPricingMode,
@@ -315,7 +364,9 @@ export function SettingsView() {
       pushToast("Store Settings Updated", "Saved to PostgreSQL.", "success");
     } catch (err) {
       pushToast(
-        "Save Blocked (Requires aal2 MFA)",
+        isMfaRequiredError(err)
+          ? "Save Blocked (Requires aal2 MFA)"
+          : "Save Failed",
         err instanceof Error ? err.message : undefined,
         "danger",
       );
@@ -356,7 +407,9 @@ export function SettingsView() {
       pushToast("Tax Class Created", "Added to PostgreSQL.", "success");
     } catch (err) {
       pushToast(
-        "Create Blocked (Requires aal2 MFA)",
+        isMfaRequiredError(err)
+          ? "Create Blocked (Requires aal2 MFA)"
+          : "Create Tax Class Failed",
         err instanceof Error ? err.message : undefined,
         "danger",
       );
@@ -400,7 +453,9 @@ export function SettingsView() {
       pushToast("Tax Class Updated", tc.code, "success");
     } catch (err) {
       pushToast(
-        "Update Blocked (Requires aal2 MFA)",
+        isMfaRequiredError(err)
+          ? "Update Blocked (Requires aal2 MFA)"
+          : "Update Tax Class Failed",
         err instanceof Error ? err.message : undefined,
         "danger",
       );
@@ -421,7 +476,9 @@ export function SettingsView() {
       pushToast(label, tc.code, "success");
     } catch (err) {
       pushToast(
-        "Update Blocked (Requires aal2 MFA)",
+        isMfaRequiredError(err)
+          ? "Update Blocked (Requires aal2 MFA)"
+          : "Update Tax Class Failed",
         err instanceof Error ? err.message : undefined,
         "danger",
       );
@@ -475,7 +532,7 @@ export function SettingsView() {
         onSignedOut={() => void refreshSession()}
       />
 
-      {actor && actor.aal !== "aal2" && (
+      {mfaEnforced && actor && actor.aal !== "aal2" && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-950">
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
@@ -588,9 +645,11 @@ export function SettingsView() {
               />
             </div>
             <div>
-              <label className="block font-medium">Low Stock Threshold</label>
+              <label className="block font-medium">Low Stock Threshold (0–500)</label>
               <input
                 type="number"
+                min={0}
+                max={500}
                 value={liveSettings.lowStockThreshold}
                 onChange={(e) =>
                   setLiveSettings({
@@ -622,9 +681,15 @@ export function SettingsView() {
             <div>
               <label className="block font-medium">
                 Standard Shipping (paise)
+                {liveSettings.shippingFeePaise !== null && (
+                  <span className="ml-1.5 font-normal text-ink-muted tabular-nums">
+                    = {formatINR(paiseToRupees(liveSettings.shippingFeePaise))}
+                  </span>
+                )}
               </label>
               <input
                 type="number"
+                min={0}
                 value={liveSettings.shippingFeePaise ?? ""}
                 onChange={(e) =>
                   setLiveSettings({
@@ -639,9 +704,15 @@ export function SettingsView() {
             <div>
               <label className="block font-medium">
                 Free Shipping Threshold (paise)
+                {liveSettings.freeShippingThresholdPaise !== null && (
+                  <span className="ml-1.5 font-normal text-ink-muted tabular-nums">
+                    = {formatINR(paiseToRupees(liveSettings.freeShippingThresholdPaise))}
+                  </span>
+                )}
               </label>
               <input
                 type="number"
+                min={0}
                 value={liveSettings.freeShippingThresholdPaise ?? ""}
                 onChange={(e) =>
                   setLiveSettings({
@@ -656,9 +727,15 @@ export function SettingsView() {
             <div>
               <label className="block font-medium">
                 Expedited Shipping Fee (paise)
+                {liveSettings.expeditedShippingFeePaise !== null && (
+                  <span className="ml-1.5 font-normal text-ink-muted tabular-nums">
+                    = {formatINR(paiseToRupees(liveSettings.expeditedShippingFeePaise))}
+                  </span>
+                )}
               </label>
               <input
                 type="number"
+                min={0}
                 value={liveSettings.expeditedShippingFeePaise ?? ""}
                 onChange={(e) =>
                   setLiveSettings({
@@ -685,10 +762,12 @@ export function SettingsView() {
             </label>
             <div>
               <label className="block font-medium">
-                Return Window (Days)
+                Return Window (Days, 0–90)
               </label>
               <input
                 type="number"
+                min={0}
+                max={90}
                 value={liveSettings.defaultReturnWindowDays ?? ""}
                 onChange={(e) =>
                   setLiveSettings({
@@ -703,9 +782,15 @@ export function SettingsView() {
             <div>
               <label className="block font-medium">
                 Reverse Shipping Deduction (paise)
+                {liveSettings.reverseShippingFeePaise !== null && (
+                  <span className="ml-1.5 font-normal text-ink-muted tabular-nums">
+                    = {formatINR(paiseToRupees(liveSettings.reverseShippingFeePaise))}
+                  </span>
+                )}
               </label>
               <input
                 type="number"
+                min={0}
                 value={liveSettings.reverseShippingFeePaise ?? ""}
                 onChange={(e) =>
                   setLiveSettings({
@@ -1100,9 +1185,17 @@ export function SettingsView() {
               </select>
             </div>
             <div>
-              <label className="block font-medium">COD Max Order (paise)</label>
+              <label className="block font-medium">
+                COD Max Order (paise)
+                {liveSettings.codMaxOrderPaise !== null && (
+                  <span className="ml-1.5 font-normal text-ink-muted tabular-nums">
+                    = {formatINR(paiseToRupees(liveSettings.codMaxOrderPaise))}
+                  </span>
+                )}
+              </label>
               <input
                 type="number"
+                min={0}
                 value={liveSettings.codMaxOrderPaise ?? ""}
                 onChange={(e) =>
                   setLiveSettings({
@@ -1115,9 +1208,17 @@ export function SettingsView() {
               />
             </div>
             <div>
-              <label className="block font-medium">COD Fee (paise)</label>
+              <label className="block font-medium">
+                COD Fee (paise)
+                {liveSettings.codFeePaise !== null && (
+                  <span className="ml-1.5 font-normal text-ink-muted tabular-nums">
+                    = {formatINR(paiseToRupees(liveSettings.codFeePaise))}
+                  </span>
+                )}
+              </label>
               <input
                 type="number"
+                min={0}
                 value={liveSettings.codFeePaise ?? ""}
                 onChange={(e) =>
                   setLiveSettings({
@@ -1234,108 +1335,123 @@ export function SettingsView() {
               </div>
             )}
 
-            <div className="overflow-x-auto rounded-lg border border-hairline">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-hairline bg-subtle text-[11px] uppercase text-ink-muted">
-                  <tr>
-                    <th className="px-3 py-2">Template</th>
-                    <th className="px-3 py-2">Recipient</th>
-                    <th className="px-3 py-2">Subject</th>
-                    <th className="px-3 py-2">Attempts</th>
-                    <th className="px-3 py-2">Status</th>
-                    <th className="px-3 py-2 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  {emailOutbox.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        className="px-3 py-6 text-center text-ink-muted"
-                      >
-                        No transactional email outbox events recorded yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    emailOutbox.map((em) => (
-                      <tr key={em.id}>
-                        <td className="px-3 py-2 font-mono">{em.templateKey}</td>
-                        <td className="px-3 py-2">{em.recipientEmail}</td>
-                        <td className="px-3 py-2">{em.subject}</td>
-                        <td className="px-3 py-2 tabular-nums">
-                          {em.attemptCount}/{em.maxAttempts}
-                        </td>
-                        <td className="px-3 py-2">
-                          <StatusBadge label={em.status} />
-                        </td>
-                        <td className="px-3 py-2 text-right">
-                          {(em.status === "failed" || em.status === "pending") && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void retryAdminEmailEventApi(em.id)
-                                  .then(() =>
-                                    loadEmailOutbox(emailStatusFilter, emailPage),
-                                  )
-                                  .catch((err) =>
-                                    pushToast(
-                                      "Retry Failed",
-                                      err instanceof Error
-                                        ? err.message
-                                        : undefined,
-                                      "danger",
-                                    ),
-                                  )
-                              }
-                              className="rounded border border-hairline px-2 py-1 text-[11px]"
-                            >
-                              Retry
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-ink-secondary">
-              <span className="tabular-nums">
-                Page {emailMeta.page} of {Math.max(emailMeta.totalPages, 1)} ·{" "}
-                {emailMeta.total} event(s)
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={emailLoading || emailPage <= 1}
-                  onClick={() => {
-                    const prev = Math.max(1, emailPage - 1);
-                    setEmailPage(prev);
-                    void loadEmailOutbox(emailStatusFilter, prev);
-                  }}
-                  className="rounded-lg border border-hairline bg-subtle px-3 py-1 font-medium text-ink disabled:opacity-40"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={
-                    emailLoading ||
-                    emailMeta.totalPages === 0 ||
-                    emailPage >= emailMeta.totalPages
-                  }
-                  onClick={() => {
-                    const next = emailPage + 1;
-                    setEmailPage(next);
-                    void loadEmailOutbox(emailStatusFilter, next);
-                  }}
-                  className="rounded-lg border border-hairline bg-subtle px-3 py-1 font-medium text-ink disabled:opacity-40"
-                >
-                  Next
-                </button>
+            {!canViewOrders ? (
+              <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-950">
+                Viewing and retrying the transactional email outbox requires{" "}
+                <code className="font-mono">orders:view</code> permission (and{" "}
+                <code className="font-mono">orders:edit</code> to retry delivery).
               </div>
-            </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto rounded-lg border border-hairline">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-hairline bg-subtle text-[11px] uppercase text-ink-muted">
+                      <tr>
+                        <th className="px-3 py-2">Template</th>
+                        <th className="px-3 py-2">Recipient</th>
+                        <th className="px-3 py-2">Subject</th>
+                        <th className="px-3 py-2">Attempts</th>
+                        <th className="px-3 py-2">Status</th>
+                        <th className="px-3 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {emailOutbox.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            className="px-3 py-6 text-center text-ink-muted"
+                          >
+                            No transactional email outbox events recorded yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        emailOutbox.map((em) => (
+                          <tr key={em.id}>
+                            <td className="px-3 py-2 font-mono">{em.templateKey}</td>
+                            <td className="px-3 py-2">{em.recipientEmail}</td>
+                            <td className="px-3 py-2">{em.subject}</td>
+                            <td className="px-3 py-2 tabular-nums">
+                              {em.attemptCount}/{em.maxAttempts}
+                            </td>
+                            <td className="px-3 py-2">
+                              <StatusBadge label={em.status} />
+                            </td>
+                            <td className="px-3 py-2 text-right">
+                              {canRetryEmails &&
+                                (em.status === "failed" ||
+                                  em.status === "pending") && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void retryAdminEmailEventApi(em.id)
+                                        .then(() =>
+                                          loadEmailOutbox(
+                                            emailStatusFilter,
+                                            emailPage,
+                                          ),
+                                        )
+                                        .catch((err) =>
+                                          pushToast(
+                                            "Retry Failed",
+                                            err instanceof Error
+                                              ? err.message
+                                              : undefined,
+                                            "danger",
+                                          ),
+                                        )
+                                    }
+                                    className="rounded border border-hairline px-2 py-1 text-[11px]"
+                                  >
+                                    Retry
+                                  </button>
+                                )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-ink-secondary">
+                  <span className="tabular-nums">
+                    Page {emailMeta.page} of {Math.max(emailMeta.totalPages, 1)} ·{" "}
+                    {emailMeta.total} event(s)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={emailLoading || emailPage <= 1}
+                      onClick={() => {
+                        const prev = Math.max(1, emailPage - 1);
+                        setEmailPage(prev);
+                        void loadEmailOutbox(emailStatusFilter, prev);
+                      }}
+                      className="rounded-lg border border-hairline bg-subtle px-3 py-1 font-medium text-ink disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={
+                        emailLoading ||
+                        emailMeta.totalPages === 0 ||
+                        emailPage >= emailMeta.totalPages
+                      }
+                      onClick={() => {
+                        const next = emailPage + 1;
+                        setEmailPage(next);
+                        void loadEmailOutbox(emailStatusFilter, next);
+                      }}
+                      className="rounded-lg border border-hairline bg-subtle px-3 py-1 font-medium text-ink disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -1417,7 +1533,7 @@ export function SettingsView() {
               </button>
             </div>
 
-            {canEdit && (
+            {canEditRedirects && (
               <form
                 onSubmit={(e) => void handleCreateRedirect(e)}
                 className="grid grid-cols-1 gap-3 rounded-lg border border-hairline bg-subtle p-4 sm:grid-cols-6"
@@ -1489,14 +1605,14 @@ export function SettingsView() {
                     <th className="px-3 py-2">Code</th>
                     <th className="px-3 py-2">Entity</th>
                     <th className="px-3 py-2">Created</th>
-                    {canEdit && <th className="px-3 py-2 text-right">Action</th>}
+                    {canEditRedirects && <th className="px-3 py-2 text-right">Action</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
                   {redirects.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={canEdit ? 6 : 5}
+                        colSpan={canEditRedirects ? 6 : 5}
                         className="px-3 py-6 text-center text-ink-muted"
                       >
                         {redirectsLoading
@@ -1522,7 +1638,7 @@ export function SettingsView() {
                         <td className="px-3 py-2 text-[11px] text-ink-muted">
                           {new Date(rd.createdAt).toLocaleDateString("en-IN")}
                         </td>
-                        {canEdit && (
+                        {canEditRedirects && (
                           <td className="px-3 py-2 text-right">
                             <button
                               type="button"
@@ -1562,7 +1678,9 @@ export function SettingsView() {
             })
             .catch((err) => {
               pushToast(
-                "Delete Blocked (Requires aal2 MFA)",
+                isMfaRequiredError(err)
+                  ? "Delete Blocked (Requires aal2 MFA)"
+                  : "Delete Tax Class Failed",
                 err instanceof Error ? err.message : undefined,
                 "danger",
               );

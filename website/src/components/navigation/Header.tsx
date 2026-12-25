@@ -15,7 +15,11 @@ import {
   User,
   X,
 } from "lucide-react";
-import { isSafeCtaUrl, type CmsSectionPublicDto } from "@thol/contracts";
+import {
+  isSafeCtaUrl,
+  isSafeRelativePath,
+  type CmsSectionPublicDto,
+} from "@thol/contracts";
 import { useStore } from "@/context/StoreContext";
 import { useMarket } from "@/context/MarketContext";
 import { CORE_SILHOUETTES, CURATED_EDITS } from "@/data/categories";
@@ -55,7 +59,7 @@ export function Header({
     openSearch,
     addRecentSearch,
   } = useStore();
-  const { formatMajor, buildMarketPath } = useMarket();
+  const { activeMarket, isInternational, formatMajor, buildMarketPath } = useMarket();
 
   const silhouettes = useMemo(() => {
     const live = liveCategories.filter((c) => c.group === "silhouettes");
@@ -76,9 +80,7 @@ export function Header({
   const [headerQuery, setHeaderQuery] = useState("");
   const [scrolled, setScrolled] = useState(false);
   const [megaOpenPath, setMegaOpenPath] = useState<string | null>(null);
-  const [hoveredPreview, setHoveredPreview] = useState<CategoryInfo>(
-    silhouettes[0] ?? CORE_SILHOUETTES[0],
-  );
+  const [hoveredPreviewSlug, setHoveredPreviewSlug] = useState<string | null>(null);
   const [mobileOpenPath, setMobileOpenPath] = useState<string | null>(null);
 
   const megaOpen = megaOpenPath === rawPathname;
@@ -130,6 +132,17 @@ export function Header({
     }
   }, [mobileOpen]);
 
+  useEffect(() => {
+    if (!megaOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMegaOpenPath(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [megaOpen]);
+
   const openMegaMenu = () => {
     if (megaTimeoutRef.current) clearTimeout(megaTimeoutRef.current);
     setMegaOpen(true);
@@ -155,7 +168,11 @@ export function Header({
     pathname.startsWith(prefix),
   );
 
-  const previewCategory = hoveredPreview ?? silhouettes[0] ?? CORE_SILHOUETTES[0];
+  const previewCategory =
+    silhouettes.find((c) => c.slug === hoveredPreviewSlug) ??
+    curatedEdits.find((c) => c.slug === hoveredPreviewSlug) ??
+    silhouettes[0] ??
+    CORE_SILHOUETTES[0];
 
   return (
     <>
@@ -174,9 +191,11 @@ export function Header({
                 <span className="inline-flex items-center gap-1.5">
                   <MapPin className="h-3 w-3 text-gold-light" aria-hidden="true" />
                   <span>
-                    {savedPincode
+                    {!isInternational && savedPincode
                       ? `Delivering to ${savedPincode}`
-                      : "Amritsar Flagship"}
+                      : isInternational
+                        ? `Shipping to ${activeMarket.countryName}`
+                        : "Amritsar Flagship"}
                   </span>
                 </span>
                 <a
@@ -196,17 +215,26 @@ export function Header({
                     {activeAnnouncement.ctaLabel && safeAnnouncementHref && (
                       <>
                         {" · "}
-                        <a
-                          href={safeAnnouncementHref}
-                          rel={
-                            safeAnnouncementHref.startsWith("https://")
-                              ? "noopener noreferrer"
-                              : undefined
-                          }
-                          className="text-gold-light underline underline-offset-2 hover:text-canvas"
-                        >
-                          {activeAnnouncement.ctaLabel}
-                        </a>
+                        {isSafeRelativePath(safeAnnouncementHref) ? (
+                          <Link
+                            href={safeAnnouncementHref}
+                            className="text-gold-light underline underline-offset-2 hover:text-canvas"
+                          >
+                            {activeAnnouncement.ctaLabel}
+                          </Link>
+                        ) : (
+                          <a
+                            href={safeAnnouncementHref}
+                            rel={
+                              safeAnnouncementHref.startsWith("https://")
+                                ? "noopener noreferrer"
+                                : undefined
+                            }
+                            className="text-gold-light underline underline-offset-2 hover:text-canvas"
+                          >
+                            {activeAnnouncement.ctaLabel}
+                          </a>
+                        )}
                       </>
                     )}
                   </span>
@@ -337,7 +365,13 @@ export function Header({
               role="search"
               className="hidden min-w-[200px] flex-1 max-w-md items-center gap-2 rounded-md border border-hairline bg-champagne px-3 transition focus-within:border-obsidian focus-within:bg-canvas lg:flex"
             >
-              <Search className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+              <button
+                type="submit"
+                aria-label="Search"
+                className="flex shrink-0 items-center justify-center text-ink-muted transition hover:text-ink"
+              >
+                <Search className="h-4 w-4" aria-hidden="true" />
+              </button>
               <label htmlFor="header-inline-search" className="sr-only">
                 Search sarees, anarkalis, kurta sets
               </label>
@@ -347,11 +381,6 @@ export function Header({
                 enterKeyHint="search"
                 value={headerQuery}
                 onChange={(e) => setHeaderQuery(e.target.value)}
-                onFocus={() => {
-                  if (!headerQuery.trim()) {
-                    // Keep inline input directly usable; quick click on icon or enter submits
-                  }
-                }}
                 placeholder="Search sarees, anarkalis, velvet sets..."
                 className="h-9 w-full min-w-0 bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none"
               />
@@ -440,7 +469,7 @@ export function Header({
                       <li key={cat.slug}>
                         <Link
                           href={`/collections/${cat.slug}`}
-                          onMouseEnter={() => setHoveredPreview(cat)}
+                          onMouseEnter={() => setHoveredPreviewSlug(cat.slug)}
                           onClick={() => setMegaOpen(false)}
                           className="group flex items-center justify-between rounded-md px-2 py-1.5 text-sm text-ink transition hover:bg-champagne"
                         >
@@ -463,7 +492,7 @@ export function Header({
                       <li key={edit.slug}>
                         <Link
                           href={`/collections/${edit.slug}`}
-                          onMouseEnter={() => setHoveredPreview(edit)}
+                          onMouseEnter={() => setHoveredPreviewSlug(edit.slug)}
                           onClick={() => setMegaOpen(false)}
                           className="group flex items-center justify-between rounded-md px-2 py-1.5 text-sm text-ink transition hover:bg-champagne"
                         >

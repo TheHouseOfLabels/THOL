@@ -107,6 +107,8 @@ export function CartDrawer() {
         (r) =>
           r.isActive &&
           r.method === "standard" &&
+          (!r.regionCodes || r.regionCodes.length === 0) &&
+          (!r.minWeightGrams || r.minWeightGrams <= 0) &&
           r.freeShippingThresholdMinor !== null,
       )?.freeShippingThresholdMinor ?? null)
     : (deliveryPolicy?.freeShippingThresholdPaise ?? null);
@@ -184,7 +186,8 @@ export function CartDrawer() {
               />
               {remainingForFreeShip === 0 ? (
                 <span className="text-emerald font-semibold">
-                  You unlocked free standard shipping.
+                  You unlocked free standard shipping
+                  {isInternational ? " (+ garment surcharge if applicable)." : "."}
                 </span>
               ) : (
                 <span>
@@ -332,7 +335,9 @@ export function CartDrawer() {
                             </span>
                             <button
                               type="button"
-                              disabled={cartLoading || unavailable}
+                              disabled={
+                                cartLoading || unavailable || item.quantity >= 10
+                              }
                               onClick={() =>
                                 void updateCartQuantity(item.id, item.quantity + 1)
                               }
@@ -533,7 +538,9 @@ export function CartDrawer() {
                 <span>Shipping</span>
                 <span className="text-xs font-medium text-ink">
                   {freeShippingThresholdMajor !== null && remainingForFreeShip === 0
-                    ? "Free"
+                    ? isInternational
+                      ? "Free (+ garment surcharge if applicable)"
+                      : "Free"
                     : "Calculated at checkout"}
                 </span>
               </div>

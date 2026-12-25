@@ -25,6 +25,11 @@ export function RoyalHero({
   const [slideIdx, setSlideIdx] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
+  const mobileHeroSrc =
+    cmsHero?.mobileImageUrl && isSafeMediaUrl(cmsHero.mobileImageUrl)
+      ? resolveCmsImageSrc(cmsHero.mobileImageUrl)
+      : "";
+
   const slides = cmsHero
     ? HERO_SLIDES.map((slide, idx) =>
         idx !== 0
@@ -38,17 +43,19 @@ export function RoyalHero({
                 cmsHero.ctaUrl && isSafeCtaUrl(cmsHero.ctaUrl)
                   ? cmsHero.ctaUrl.trim()
                   : slide.ctaHref,
-              triptych:
-                cmsHero.desktopImageUrl && isSafeMediaUrl(cmsHero.desktopImageUrl)
-                  ? slide.triptych.map((panel, pIdx) =>
-                      pIdx === 0
-                        ? {
-                            ...panel,
-                            src: resolveCmsImageSrc(cmsHero.desktopImageUrl!),
-                          }
-                        : panel,
-                    )
-                  : slide.triptych,
+              triptych: slide.triptych.map((panel, pIdx) =>
+                pIdx === 0
+                  ? {
+                      ...panel,
+                      src:
+                        cmsHero.desktopImageUrl &&
+                        isSafeMediaUrl(cmsHero.desktopImageUrl)
+                          ? resolveCmsImageSrc(cmsHero.desktopImageUrl)
+                          : panel.src,
+                      ...(mobileHeroSrc ? { mobileSrc: mobileHeroSrc } : {}),
+                    }
+                  : panel,
+              ),
             },
       )
     : HERO_SLIDES;
@@ -93,29 +100,58 @@ export function RoyalHero({
         className="relative mx-auto max-w-[1440px] touch-pan-y overflow-hidden"
       >
         <div className="grid aspect-[4/3] max-h-[340px] min-h-[240px] grid-cols-1 gap-0.5 sm:aspect-auto sm:max-h-none sm:min-h-[420px] md:grid-cols-3 lg:min-h-[480px]">
-          {active.triptych.map((panel, pIdx) => (
-            <Link
-              key={panel.src}
-              href={panel.href}
-              className={`group relative overflow-hidden bg-obsidian ${
-                pIdx === 0 ? "block" : "hidden md:block"
-              }`}
-            >
-              <Image
-                src={panel.src}
-                alt={panel.title}
-                fill
-                priority={slideIdx === 0 && pIdx === 0}
-                fetchPriority={slideIdx === 0 && pIdx === 0 ? "high" : undefined}
-                sizes="(max-width: 768px) 100vw, 33vw"
-                className="object-cover object-top transition duration-700 ease-out group-hover:scale-[1.02]"
-              />
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-obsidian/80 via-obsidian/15 to-transparent sm:from-obsidian/85 sm:via-obsidian/25 sm:to-transparent"
-              />
-            </Link>
-          ))}
+          {active.triptych.map((panel, pIdx) => {
+            const mobileSrc =
+              "mobileSrc" in panel && typeof panel.mobileSrc === "string"
+                ? panel.mobileSrc
+                : "";
+            return (
+              <Link
+                key={panel.src}
+                href={panel.href}
+                className={`group relative overflow-hidden bg-obsidian ${
+                  pIdx === 0 ? "block" : "hidden md:block"
+                }`}
+              >
+                {mobileSrc ? (
+                  <>
+                    <Image
+                      src={mobileSrc}
+                      alt={panel.title}
+                      fill
+                      priority={slideIdx === 0 && pIdx === 0}
+                      fetchPriority={slideIdx === 0 && pIdx === 0 ? "high" : undefined}
+                      sizes="100vw"
+                      className="object-cover object-top transition duration-700 ease-out group-hover:scale-[1.02] md:hidden"
+                    />
+                    <Image
+                      src={panel.src}
+                      alt={panel.title}
+                      fill
+                      priority={slideIdx === 0 && pIdx === 0}
+                      fetchPriority={slideIdx === 0 && pIdx === 0 ? "high" : undefined}
+                      sizes="33vw"
+                      className="hidden object-cover object-top transition duration-700 ease-out group-hover:scale-[1.02] md:block"
+                    />
+                  </>
+                ) : (
+                  <Image
+                    src={panel.src}
+                    alt={panel.title}
+                    fill
+                    priority={slideIdx === 0 && pIdx === 0}
+                    fetchPriority={slideIdx === 0 && pIdx === 0 ? "high" : undefined}
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover object-top transition duration-700 ease-out group-hover:scale-[1.02]"
+                  />
+                )}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-t from-obsidian/80 via-obsidian/15 to-transparent sm:from-obsidian/85 sm:via-obsidian/25 sm:to-transparent"
+                />
+              </Link>
+            );
+          })}
         </div>
 
         {/* Clean compact caption band: sits directly below portrait on mobile so faces stay clear */}

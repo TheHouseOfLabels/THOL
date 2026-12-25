@@ -5,9 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Heart, Ruler, ShoppingBag, X } from "lucide-react";
+import { formatMoneyMinor } from "@thol/contracts";
 import { useStore } from "@/context/StoreContext";
 import { useMarket } from "@/context/MarketContext";
 import { formatMoney } from "@/lib/format";
+import { getEffectiveVariantDisplayPrice } from "@/lib/store-catalog-api";
 import { DraggableBottomSheetBody } from "@/components/ui/MobileBottomSheet";
 import type { Product, SizeOption } from "@/types/store";
 
@@ -77,13 +79,32 @@ function QuickViewBody({
   const selectedPurchasable =
     availableInMarket &&
     (selectedVariantObj ? selectedVariantObj.purchasable : product.inStock);
+  const isInternationalProduct =
+    (product.marketCode || activeMarket.countryCode || "IN").toUpperCase() !==
+    "IN";
+  const effectiveCurrency = product.currency || activeMarket.currencyCode || "INR";
+  const effectiveMinorUnit =
+    product.currencyMinorUnit ?? activeMarket.currencyMinorUnit ?? 2;
+  const effectiveLocale = product.locale || activeMarket.locale || "en-IN";
+  const effectiveDisplayPrice = getEffectiveVariantDisplayPrice(
+    product,
+    selectedVariantObj,
+    isInternationalProduct,
+  );
+  const customTailoringSurchargeMinor =
+    (!isInternationalProduct || product.marketCode !== "IN") &&
+    product.customTailoringSurchargePaise &&
+    product.customTailoringSurchargePaise > 0
+      ? product.customTailoringSurchargePaise
+      : 0;
 
   const hasDiscount = Boolean(
-    product.compareAtPrice && product.compareAtPrice > product.price,
+    product.compareAtPrice && product.compareAtPrice > effectiveDisplayPrice,
   );
   const discountPercent = hasDiscount
     ? Math.round(
-        ((product.compareAtPrice! - product.price) / product.compareAtPrice!) *
+        ((product.compareAtPrice! - effectiveDisplayPrice) /
+          product.compareAtPrice!) *
           100,
       )
     : 0;
@@ -157,12 +178,23 @@ function QuickViewBody({
                   {availableInMarket ? (
                     <>
                       <span className="text-xl font-bold text-ink">
-                        {formatMoney(product.price, product.currency, product.currencyMinorUnit, product.locale)}
+                        {formatMoney(
+                          effectiveDisplayPrice,
+                          effectiveCurrency,
+                          effectiveMinorUnit,
+                          effectiveLocale,
+                        )}
                       </span>
                       {hasDiscount && (
                         <>
                           <span className="text-xs text-ink-muted line-through">
-                            MRP {formatMoney(product.compareAtPrice!, product.currency, product.currencyMinorUnit, product.locale)}
+                            MRP{" "}
+                            {formatMoney(
+                              product.compareAtPrice!,
+                              effectiveCurrency,
+                              effectiveMinorUnit,
+                              effectiveLocale,
+                            )}
                           </span>
                           {discountPercent > 0 && (
                             <span className="text-xs font-bold text-emerald">
@@ -277,7 +309,36 @@ function QuickViewBody({
                 ) : null}
 
                 {selectedSize === "Custom Tailoring" && (
-                  <div className="mt-3">
+                  <div className="mt-3 space-y-2">
+                    {(customTailoringSurchargeMinor > 0 ||
+                      (product.customTailoringLeadDays ?? 0) > 0) && (
+                      <p className="text-xs font-medium text-gold">
+                        {customTailoringSurchargeMinor > 0 && (
+                          <span>
+                            Includes{" "}
+                            {formatMoneyMinor(
+                              customTailoringSurchargeMinor,
+                              effectiveCurrency,
+                              effectiveLocale,
+                              effectiveMinorUnit,
+                              { trimZeroDecimals: true },
+                            )}{" "}
+                            custom tailoring surcharge
+                          </span>
+                        )}
+                        {customTailoringSurchargeMinor > 0 &&
+                        (product.customTailoringLeadDays ?? 0) > 0
+                          ? " · "
+                          : null}
+                        {(product.customTailoringLeadDays ?? 0) > 0 && (
+                          <span>
+                            +{product.customTailoringLeadDays} day
+                            {product.customTailoringLeadDays === 1 ? "" : "s"}{" "}
+                            lead time
+                          </span>
+                        )}
+                      </p>
+                    )}
                     <label
                       htmlFor="qv-custom-note"
                       className="block text-xs font-medium text-ink-secondary"

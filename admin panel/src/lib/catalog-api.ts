@@ -30,10 +30,26 @@ import type {
 import { isSafeMediaUrl, isSafeRelativePath } from "@thol/contracts";
 
 const STAFF_TOKEN_KEY = "thol_backoffice_jwt_v1";
+const STAFF_REFRESH_TOKEN_KEY = "thol_backoffice_refresh_v1";
 const FALLBACK_PRODUCT_IMAGE =
   "/images/products/noir-black-embroidered-raw-silk-saree-with-foil-blouse-1.webp";
 
+export type StaffActorDto = AuthenticatedActorDto & {
+  mfaEnforcementMode?: "strict" | "off";
+};
+
+export function isMfaRequiredError(err: unknown): boolean {
+  return err instanceof AdminApiError && err.code === "MFA_REQUIRED";
+}
+
+export function isMfaStrictModeOff(
+  actor: AuthenticatedActorDto | null | undefined,
+): boolean {
+  return (actor as StaffActorDto | null | undefined)?.mfaEnforcementMode === "off";
+}
+
 let authExpiredHandler: (() => void) | null = null;
+let refreshInFlight: Promise<string | null> | null = null;
 
 /**
  * Registers a callback triggered when an authenticated admin API call receives HTTP 401.
@@ -113,19 +129,120 @@ export function clearStoredStaffToken(): void {
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.removeItem(STAFF_TOKEN_KEY);
+    window.sessionStorage.removeItem(STAFF_REFRESH_TOKEN_KEY);
   } catch {
     // ignore storage errors
   }
 }
 
+export function getStoredRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage.getItem(STAFF_REFRESH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredRefreshToken(token: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(STAFF_REFRESH_TOKEN_KEY, token);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function refreshStaffAccessToken(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight;
+  const refreshToken = getStoredRefreshToken();
+  if (!refreshToken) return null;
+
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+        cache: "no-store",
+      });
+
+      const json = (await res.json().catch(() => null)) as
+        | ApiSuccessEnvelope<{
+            accessToken: string;
+            refreshToken: string;
+            expiresAt: number | null;
+            userId: string;
+            email: string;
+          }>
+        | ApiErrorEnvelope
+        | null;
+
+      if (
+        !res.ok ||
+        !json ||
+        json.success === false ||
+        !json.data?.accessToken
+      ) {
+        return null;
+      }
+
+      setStoredStaffToken(json.data.accessToken);
+      if (json.data.refreshToken) {
+        setStoredRefreshToken(json.data.refreshToken);
+      }
+      return json.data.accessToken;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+export async function logoutStaffBackend(): Promise<void> {
+  const accessToken = getStoredStaffToken();
+  const refreshToken = getStoredRefreshToken();
+  clearStoredStaffToken();
+
+  if (!accessToken && !refreshToken) return;
+
+  try {
+    await fetch(`${getApiBaseUrl()}/auth/logout`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+      cache: "no-store",
+      keepalive: true,
+    });
+  } catch {
+    // Best-effort server logout; local tokens are already cleared.
+  }
+}
+
 export async function adminApiRequest<T>(
   path: string,
-  options: RequestInit & { requireAuth?: boolean } = {},
+  options: RequestInit & { requireAuth?: boolean; _hasRetriedAuth?: boolean } = {},
 ): Promise<T> {
-  const { requireAuth = true, headers, ...rest } = options;
-  const token = getStoredStaffToken();
+  const {
+    requireAuth = true,
+    _hasRetriedAuth = false,
+    headers,
+    ...rest
+  } = options;
+  let token = getStoredStaffToken();
+
+  if (requireAuth && !token && !_hasRetriedAuth) {
+    token = await refreshStaffAccessToken();
+  }
 
   if (requireAuth && !token) {
+    handleStaffAuthExpired();
     throw new AdminApiError(
       401,
       "UNAUTHORIZED",
@@ -142,6 +259,16 @@ export async function adminApiRequest<T>(
     },
     cache: "no-store",
   });
+
+  if (res.status === 401 && requireAuth && !_hasRetriedAuth) {
+    const refreshed = await refreshStaffAccessToken();
+    if (refreshed) {
+      return adminApiRequest<T>(path, {
+        ...options,
+        _hasRetriedAuth: true,
+      });
+    }
+  }
 
   const json = (await res.json().catch(() => null)) as
     | ApiSuccessEnvelope<T>
@@ -166,30 +293,55 @@ export async function adminApiRequest<T>(
 }
 
 export async function loginStaffBackend(email: string, password: string) {
-  const res = await adminApiRequest<
-    ApiSuccessEnvelope<{
-      accessToken: string;
-      refreshToken: string;
-      userId: string;
-      email: string;
-    }>
-  >("/auth/login", {
-    method: "POST",
-    requireAuth: false,
-    body: JSON.stringify({ email, password }),
-  });
+  try {
+    const res = await adminApiRequest<
+      ApiSuccessEnvelope<{
+        accessToken: string;
+        refreshToken: string;
+        userId: string;
+        email: string;
+      }>
+    >("/auth/login", {
+      method: "POST",
+      requireAuth: false,
+      body: JSON.stringify({ email, password }),
+    });
 
-  setStoredStaffToken(res.data.accessToken);
-  const actor = await fetchCurrentStaffActor();
-  if (actor.actorKind !== "staff" || !actor.isStaffActive) {
+    if (!res.data?.accessToken) {
+      throw new AdminApiError(
+        401,
+        "UNAUTHORIZED",
+        "Authentication response did not include an access token.",
+      );
+    }
+
+    setStoredStaffToken(res.data.accessToken);
+    if (res.data.refreshToken) {
+      setStoredRefreshToken(res.data.refreshToken);
+    }
+
+    const actor = await fetchCurrentStaffActor();
+    if (!actor.emailVerified) {
+      clearStoredStaffToken();
+      throw new AdminApiError(
+        403,
+        "FORBIDDEN",
+        "Verify your staff email address before signing in to the backoffice.",
+      );
+    }
+    if (actor.actorKind !== "staff" || !actor.isStaffActive) {
+      clearStoredStaffToken();
+      throw new AdminApiError(
+        403,
+        "FORBIDDEN",
+        "Account does not belong to an active backoffice staff member.",
+      );
+    }
+    return actor;
+  } catch (err) {
     clearStoredStaffToken();
-    throw new AdminApiError(
-      403,
-      "FORBIDDEN",
-      "Account does not belong to an active backoffice staff member.",
-    );
+    throw err;
   }
-  return actor;
 }
 
 export async function fetchCurrentStaffActor(): Promise<AuthenticatedActorDto> {
@@ -248,10 +400,14 @@ export async function updateAdminProductApi(
 }
 
 export async function deleteAdminProductApi(id: string) {
-  const res = await adminApiRequest<ApiSuccessEnvelope<{ archivedId: string }>>(
-    `/admin/products/${encodeURIComponent(id)}`,
-    { method: "DELETE" },
-  );
+  const res = await adminApiRequest<
+    ApiSuccessEnvelope<{
+      archivedId?: string;
+      deletedId?: string;
+      deleted?: boolean;
+      id?: string;
+    }>
+  >(`/admin/products/${encodeURIComponent(id)}`, { method: "DELETE" });
   return res.data;
 }
 
@@ -320,10 +476,9 @@ export async function updateAdminVariantApi(
 }
 
 export async function deleteAdminVariantApi(variantId: string) {
-  const res = await adminApiRequest<ApiSuccessEnvelope<{ deletedId: string }>>(
-    `/admin/variants/${encodeURIComponent(variantId)}`,
-    { method: "DELETE" },
-  );
+  const res = await adminApiRequest<
+    ApiSuccessEnvelope<{ deletedId?: string; deleted?: boolean; id?: string }>
+  >(`/admin/variants/${encodeURIComponent(variantId)}`, { method: "DELETE" });
   return res.data;
 }
 
@@ -354,10 +509,9 @@ export async function updateAdminCategoryApi(
 }
 
 export async function deleteAdminCategoryApi(id: string) {
-  const res = await adminApiRequest<ApiSuccessEnvelope<{ deletedId: string }>>(
-    `/admin/categories/${encodeURIComponent(id)}`,
-    { method: "DELETE" },
-  );
+  const res = await adminApiRequest<
+    ApiSuccessEnvelope<{ deletedId?: string; deleted?: boolean; id?: string }>
+  >(`/admin/categories/${encodeURIComponent(id)}`, { method: "DELETE" });
   return res.data;
 }
 
@@ -480,7 +634,12 @@ export async function setPrimaryMediaApi(mediaId: string) {
 
 export async function deleteMediaApi(mediaId: string) {
   const res = await adminApiRequest<
-    ApiSuccessEnvelope<{ deletedId: string; productId: string }>
+    ApiSuccessEnvelope<{
+      deletedId?: string;
+      deleted?: boolean;
+      id?: string;
+      productId?: string;
+    }>
   >(`/admin/media/${encodeURIComponent(mediaId)}`, { method: "DELETE" });
   return res.data;
 }
@@ -509,9 +668,9 @@ export async function createAdminRedirectApi(
 
 export async function deleteAdminRedirectApi(
   id: string,
-): Promise<{ deleted?: boolean; id?: string }> {
+): Promise<{ deletedId?: string; deleted?: boolean; id?: string }> {
   const res = await adminApiRequest<
-    ApiSuccessEnvelope<{ deleted?: boolean; id?: string }>
+    ApiSuccessEnvelope<{ deletedId?: string; deleted?: boolean; id?: string }>
   >(`/admin/redirects/${encodeURIComponent(id)}`, { method: "DELETE" });
   return res.data;
 }

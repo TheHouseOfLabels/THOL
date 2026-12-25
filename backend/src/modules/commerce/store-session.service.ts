@@ -96,7 +96,7 @@ export class StoreSessionService {
     const isDeployed = nodeEnv === "production" || nodeEnv === "staging";
     res.cookie(cookieName, rawToken, {
       httpOnly: true,
-      sameSite: nodeEnv === "production" ? "none" : "lax",
+      sameSite: isDeployed ? "none" : "lax",
       secure: isDeployed,
       path: "/",
       maxAge: 30 * 24 * 60 * 60 * 1000,
@@ -109,7 +109,7 @@ export class StoreSessionService {
     const isDeployed = nodeEnv === "production" || nodeEnv === "staging";
     res.clearCookie(cookieName, {
       httpOnly: true,
-      sameSite: nodeEnv === "production" ? "none" : "lax",
+      sameSite: isDeployed ? "none" : "lax",
       secure: isDeployed,
       path: "/",
     });

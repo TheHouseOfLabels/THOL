@@ -158,6 +158,7 @@ export const envSchema = z
       .trim()
       .url()
       .default("http://localhost:3000"),
+    ADMIN_PANEL_URL: z.string().trim().url().optional(),
     PUBLIC_API_BASE_URL: z.string().trim().url().optional(),
     EMAIL_OUTBOX_SWEEP_INTERVAL_MS: z.coerce
       .number()
@@ -340,6 +341,29 @@ export const envSchema = z
               "CORS_ALLOWED_ORIGINS entries must use https:// and non-localhost hosts in production",
           });
         }
+        if (
+          !data.STOREFRONT_PUBLIC_URL.startsWith("https://") ||
+          isLocalHost(data.STOREFRONT_PUBLIC_URL)
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["STOREFRONT_PUBLIC_URL"],
+            message:
+              "STOREFRONT_PUBLIC_URL must use https:// and a non-localhost host in production",
+          });
+        }
+        if (
+          !data.PUBLIC_API_BASE_URL ||
+          !data.PUBLIC_API_BASE_URL.startsWith("https://") ||
+          isLocalHost(data.PUBLIC_API_BASE_URL)
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["PUBLIC_API_BASE_URL"],
+            message:
+              "PUBLIC_API_BASE_URL is required and must use https:// with a non-localhost host in production",
+          });
+        }
       } else if (data.NODE_ENV === "staging") {
         if (isLocalHost(data.SUPABASE_URL)) {
           ctx.addIssue({
@@ -353,6 +377,29 @@ export const envSchema = z
             code: z.ZodIssueCode.custom,
             path: ["CORS_ALLOWED_ORIGINS"],
             message: "CORS_ALLOWED_ORIGINS cannot include localhost in staging",
+          });
+        }
+        if (
+          !data.STOREFRONT_PUBLIC_URL.startsWith("https://") ||
+          isLocalHost(data.STOREFRONT_PUBLIC_URL)
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["STOREFRONT_PUBLIC_URL"],
+            message:
+              "STOREFRONT_PUBLIC_URL must use https:// and a non-localhost host in staging",
+          });
+        }
+        if (
+          data.PUBLIC_API_BASE_URL &&
+          (!data.PUBLIC_API_BASE_URL.startsWith("https://") ||
+            isLocalHost(data.PUBLIC_API_BASE_URL))
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["PUBLIC_API_BASE_URL"],
+            message:
+              "PUBLIC_API_BASE_URL must use https:// and a non-localhost host in staging",
           });
         }
       }

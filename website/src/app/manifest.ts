@@ -13,7 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       {
         src: "/brand/favicon.webp",
-        sizes: "192x192",
+        sizes: "50x50",
         type: "image/webp",
       },
     ],

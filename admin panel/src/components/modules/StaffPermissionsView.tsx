@@ -9,6 +9,7 @@ import type {
 import { Lock, Plus, RefreshCw, ShieldCheck, UserCheck, UserX, X } from "lucide-react";
 import { useAdmin } from "@/context/AdminContext";
 import { useStaffBackendSession } from "@/hooks/useStaffBackendSession";
+import { isMfaRequiredError, isMfaStrictModeOff } from "@/lib/catalog-api";
 import { ALL_ACTIONS, ALL_MODULES } from "@/lib/tokens";
 import {
   assignAdminStaffRoleApi,
@@ -29,26 +30,37 @@ import { RoleRestrictedNotice } from "@/components/ui/RoleRestrictedNotice";
 
 const AUDIT_ENTITY_TYPES = [
   "all",
-  "staff",
-  "role",
+  "staff_member",
+  "staff_role",
   "order",
-  "payment",
   "refund",
-  "return",
+  "return_request",
   "shipment",
   "product",
+  "product_media",
+  "product_variant",
   "category",
   "collection",
-  "inventory",
+  "inventory_balance",
   "coupon",
   "tax_class",
   "store_settings",
   "market",
-  "redirect",
+  "market_shipping_rate",
+  "legacy_redirect",
   "cms_page",
+  "cms_section",
+  "cms_preview_token",
   "customer",
-  "review",
-  "campaign",
+  "customer_segment",
+  "user_profile",
+  "product_review",
+  "marketing_campaign",
+  "support_conversation",
+  "newsletter_lead",
+  "back_in_stock_alert",
+  "webhook_event",
+  "email_event",
 ] as const;
 
 export function StaffPermissionsView() {
@@ -158,7 +170,9 @@ export function StaffPermissionsView() {
       );
     } catch (err) {
       pushToast(
-        "Permission update blocked",
+        isMfaRequiredError(err)
+          ? "Permission update blocked (Requires aal2 MFA)"
+          : "Permission update blocked",
         err instanceof Error ? err.message : undefined,
         "danger",
       );
@@ -181,7 +195,9 @@ export function StaffPermissionsView() {
       pushToast("Staff invite recorded", undefined, "success");
     } catch (err) {
       pushToast(
-        "Invite blocked",
+        isMfaRequiredError(err)
+          ? "Invite blocked (Requires aal2 MFA)"
+          : "Invite blocked",
         err instanceof Error ? err.message : undefined,
         "danger",
       );
@@ -244,7 +260,7 @@ export function StaffPermissionsView() {
                 <code className="font-mono">{actor?.aal ?? "aal1"}</code>
               </p>
             </div>
-            {actor && actor.aal !== "aal2" && (
+            {actor && actor.aal !== "aal2" && !isMfaStrictModeOff(actor) && (
               <button
                 type="button"
                 onClick={openMfaDialog}
@@ -296,7 +312,9 @@ export function StaffPermissionsView() {
                                 })
                                 .catch((err) =>
                                   pushToast(
-                                    "Role update blocked",
+                                    isMfaRequiredError(err)
+                                      ? "Role update blocked (Requires aal2 MFA)"
+                                      : "Role update blocked",
                                     err instanceof Error ? err.message : undefined,
                                     "danger",
                                   ),
@@ -340,7 +358,9 @@ export function StaffPermissionsView() {
                                 })
                                 .catch((err) =>
                                   pushToast(
-                                    "Status update blocked",
+                                    isMfaRequiredError(err)
+                                      ? "Status update blocked (Requires aal2 MFA)"
+                                      : "Status update blocked",
                                     err instanceof Error ? err.message : undefined,
                                     "danger",
                                   ),

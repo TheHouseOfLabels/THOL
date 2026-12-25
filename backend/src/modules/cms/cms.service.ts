@@ -1145,7 +1145,7 @@ export class CmsService {
       previewPath:
         page.slug === "homepage"
           ? `/?previewToken=${encodeURIComponent(rawToken)}`
-          : `/${page.slug}?previewToken=${encodeURIComponent(rawToken)}`,
+          : `/pages/${encodeURIComponent(page.slug)}?previewToken=${encodeURIComponent(rawToken)}`,
     };
   }
 

@@ -206,7 +206,11 @@ export function Sidebar({
                           <>
                             <span className="min-w-0 flex-1 truncate">{item.label}</span>
                             {!permitted && (
-                              <Lock className="h-3 w-3 shrink-0 opacity-60" aria-label="Role restricted" />
+                              <Lock
+                                role="img"
+                                className="h-3 w-3 shrink-0 opacity-60"
+                                aria-label="Role restricted"
+                              />
                             )}
                             {permitted && typeof item.badge === "number" && item.badge > 0 && (
                               <span

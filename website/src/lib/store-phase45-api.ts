@@ -13,9 +13,11 @@ import { getStoredCustomerToken } from "./store-commerce-api";
 const REQUEST_TIMEOUT_MS = 10_000;
 
 function getApiBaseUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000/api/v1"
-  ).replace(/\/+$/, "");
+  const configured =
+    typeof window === "undefined"
+      ? process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL
+      : process.env.NEXT_PUBLIC_API_BASE_URL;
+  return (configured || "http://localhost:4000/api/v1").replace(/\/+$/, "");
 }
 
 export async function fetchStoreCmsHomepage(

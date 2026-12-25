@@ -124,22 +124,41 @@ export class SettingsService {
       .orderBy(asc(taxClasses.code));
   }
 
-  async createTaxClass(input: CreateTaxClassInput) {
-    const [created] = await this.dbService.db
-      .insert(taxClasses)
-      .values({
-        code: input.code,
-        name: input.name,
-        hsnCode: input.hsnCode ?? null,
-        rateBps: input.rateBps,
-        thresholdRuleDescription: input.thresholdRuleDescription ?? null,
-        pricingMode: input.pricingMode,
-        isVerifiedByCa: input.isVerifiedByCa,
-        isActive: input.isActive,
-      })
-      .returning();
+  async createTaxClass(
+    actor: AuthenticatedActorDto,
+    input: CreateTaxClassInput,
+    requestId?: string,
+  ) {
+    return this.dbService.withTransaction(async (tx) => {
+      const [created] = await tx
+        .insert(taxClasses)
+        .values({
+          code: input.code,
+          name: input.name,
+          hsnCode: input.hsnCode ?? null,
+          rateBps: input.rateBps,
+          thresholdRuleDescription: input.thresholdRuleDescription ?? null,
+          pricingMode: input.pricingMode,
+          isVerifiedByCa: input.isVerifiedByCa,
+          isActive: input.isActive,
+        })
+        .returning();
 
-    return created;
+      await this.auditService.record(
+        {
+          actor,
+          action: "tax_class.created",
+          entityType: "tax_class",
+          entityId: created!.id,
+          summary: `Created tax class '${created!.code}' (${created!.name})`,
+          changesJson: input as Record<string, unknown>,
+          requestId,
+        },
+        tx,
+      );
+
+      return created!;
+    });
   }
 
   async updateTaxClass(

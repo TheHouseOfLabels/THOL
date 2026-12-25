@@ -519,6 +519,7 @@ export async function createAdminReturnExchangeOrderApi(
   order?: OrderAdminDto;
   replacementOrder?: OrderAdminDto;
   replacementOrderId?: string;
+  replacementOrderNumber?: string | null;
 }> {
   const res = await adminApiRequest<
     ApiSuccessEnvelope<{
@@ -526,6 +527,7 @@ export async function createAdminReturnExchangeOrderApi(
       order?: OrderAdminDto;
       replacementOrder?: OrderAdminDto;
       replacementOrderId?: string;
+      replacementOrderNumber?: string | null;
     }>
   >(`/admin/returns/${encodeURIComponent(returnId)}/exchange-order`, {
     method: "POST",
@@ -592,9 +594,9 @@ export async function updateAdminTaxClassApi(
 
 export async function deleteAdminTaxClassApi(
   taxClassId: string,
-): Promise<{ deleted?: boolean; id?: string }> {
+): Promise<{ deletedId?: string; deleted?: boolean; id?: string }> {
   const res = await adminApiRequest<
-    ApiSuccessEnvelope<{ deleted?: boolean; id?: string }>
+    ApiSuccessEnvelope<{ deletedId?: string; deleted?: boolean; id?: string }>
   >(`/admin/settings/tax-classes/${encodeURIComponent(taxClassId)}`, {
     method: "DELETE",
   });

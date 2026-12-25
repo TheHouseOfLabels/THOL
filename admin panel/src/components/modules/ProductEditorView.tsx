@@ -92,6 +92,7 @@ interface ProductFormState {
   isCustomTailoringEnabled: boolean;
   customTailoringSurchargeInr: number | "";
   isFeatured: boolean;
+  isBestseller: boolean;
   isNewArrival: boolean;
   hasLookbookReel: boolean;
   seoTitle: string;
@@ -138,6 +139,7 @@ function createEmptyFormState(defaultCategoryId = ""): ProductFormState {
     isCustomTailoringEnabled: false,
     customTailoringSurchargeInr: 0,
     isFeatured: false,
+    isBestseller: false,
     isNewArrival: false,
     hasLookbookReel: false,
     seoTitle: "",
@@ -179,6 +181,7 @@ function dtoToFormState(dto: ProductAdminDto): ProductFormState {
       dto.customTailoringSurchargePaise ?? 0,
     ),
     isFeatured: dto.isFeatured,
+    isBestseller: dto.isBestseller ?? false,
     isNewArrival: dto.isNewArrival,
     hasLookbookReel: dto.hasLookbookReel,
     seoTitle: dto.seoTitle ?? "",
@@ -408,7 +411,7 @@ export function ProductEditorView({ productId }: { productId?: string }) {
         isCustomTailoringEnabled: form.isCustomTailoringEnabled,
         customTailoringSurchargePaise: majorToMinor(surchargeInr, 2),
         isFeatured: form.isFeatured,
-        isBestseller: false,
+        isBestseller: form.isBestseller,
         isNewArrival: form.isNewArrival,
         hasLookbookReel: form.hasLookbookReel,
         tags: form.tags,
@@ -877,7 +880,7 @@ export function ProductEditorView({ productId }: { productId?: string }) {
                   )
                 </h2>
                 <p className="text-xs text-ink-muted">
-                  Manage Size × Colour × Fabric SKU combinations, price overrides, and statuses (verified stock ledger lands in Phase 4.2B).
+                  Manage Size × Colour × Fabric SKU combinations, price overrides, and statuses.
                 </p>
               </div>
 
@@ -1144,6 +1147,16 @@ export function ProductEditorView({ productId }: { productId?: string }) {
                     }
                   />
                   Feature on Storefront Homepage
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={form.isBestseller}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, isBestseller: e.target.checked }))
+                    }
+                  />
+                  Mark as Bestseller
                 </label>
                 <label className="flex items-center gap-2">
                   <input

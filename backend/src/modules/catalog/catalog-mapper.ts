@@ -23,6 +23,34 @@ import {
 import { resolvePublicAvailability } from "../inventory/inventory-availability.util";
 import type { ResolvedMarketContext } from "../markets/markets.service";
 
+const CATEGORIES_CACHE_TTL_MS = 30_000;
+let cachedCategories: {
+  rows: Array<typeof categories.$inferSelect>;
+  expiresAtMs: number;
+} | null = null;
+
+export function invalidateCategoryCache(): void {
+  cachedCategories = null;
+}
+
+async function loadCategoriesWithCache(
+  db: DrizzleDb,
+  bypassCache: boolean,
+): Promise<Array<typeof categories.$inferSelect>> {
+  const now = Date.now();
+  if (!bypassCache && cachedCategories && cachedCategories.expiresAtMs > now) {
+    return cachedCategories.rows;
+  }
+  const rows = await db.select().from(categories);
+  if (!bypassCache) {
+    cachedCategories = {
+      rows,
+      expiresAtMs: now + CATEGORIES_CACHE_TTL_MS,
+    };
+  }
+  return rows;
+}
+
 export async function hydrateProducts(
   db: DrizzleDb,
   productRows: Array<typeof products.$inferSelect>,
@@ -106,7 +134,7 @@ export async function hydrateProducts(
       .from(collectionProducts)
       .innerJoin(collections, eq(collectionProducts.collectionId, collections.id))
       .where(inArray(collectionProducts.productId, productIds)),
-    db.select().from(categories),
+    loadCategoriesWithCache(db, Boolean(options.includeUnpublishedMeta)),
     options.market
       ? db
           .select()

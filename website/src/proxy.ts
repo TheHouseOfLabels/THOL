@@ -1,11 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { ApiSuccessEnvelope, MarketPublicDto } from "@thol/contracts";
-import { parseLocalePrefix } from "@/lib/store-markets-api";
+import { parseLocalePrefix, stripLocalePrefix } from "@/lib/store-markets-api";
 
 const MARKET_COOKIE_NAME = "thol_market";
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 180;
 const MARKETS_CACHE_TTL_MS = 15_000;
 const NEGATIVE_CACHE_TTL_MS = 5_000;
+
+const BLOCKED_LOCALIZED_PATHS = new Set([
+  "/robots.txt",
+  "/sitemap.xml",
+  "/manifest.webmanifest",
+  "/favicon.ico",
+]);
 
 let cachedActiveCodes: Set<string> | null = null;
 let cachedAtMs = 0;
@@ -19,13 +26,25 @@ function getApiBaseUrl(): string {
   ).replace(/\/+$/, "");
 }
 
-async function getActiveMarketCodes(): Promise<Set<string>> {
+function isBlockedLocalizedInnerPath(innerPath: string): boolean {
+  return (
+    innerPath === "/api" ||
+    innerPath.startsWith("/api/") ||
+    BLOCKED_LOCALIZED_PATHS.has(innerPath)
+  );
+}
+
+/**
+ * Returns authoritative active market codes, or `null` when the markets API
+ * could not be reached (so callers fail open instead of issuing false 307 redirects).
+ */
+async function getActiveMarketCodes(): Promise<Set<string> | null> {
   const now = Date.now();
   if (cachedActiveCodes && now - cachedAtMs < MARKETS_CACHE_TTL_MS) {
     return cachedActiveCodes;
   }
   if (failedAtMs > 0 && now - failedAtMs < NEGATIVE_CACHE_TTL_MS) {
-    return cachedActiveCodes ?? new Set(["IN"]);
+    return null;
   }
   try {
     const res = await fetch(`${getApiBaseUrl()}/store/markets`, {
@@ -45,10 +64,10 @@ async function getActiveMarketCodes(): Promise<Set<string>> {
       }
     }
   } catch {
-    // Graceful fallback below if backend API is temporarily unreachable
+    // Signal API failure distinctly so active international URLs are not redirected on a blip.
   }
   failedAtMs = now;
-  return cachedActiveCodes ?? new Set(["IN"]);
+  return null;
 }
 
 export async function proxy(request: NextRequest) {
@@ -59,10 +78,28 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const activeCodes = await getActiveMarketCodes();
+  const strippedInnerPath = stripLocalePrefix(parsed.innerPath);
+  if (
+    isBlockedLocalizedInnerPath(parsed.innerPath) ||
+    isBlockedLocalizedInnerPath(strippedInnerPath)
+  ) {
+    return new NextResponse(null, { status: 404 });
+  }
 
-  if (!activeCodes.has(parsed.countryCode)) {
-    // Inactive draft market prefix (e.g. /en-us before US is activated) -> redirect cleanly to unprefixed path
+  const activeCodes = await getActiveMarketCodes();
+  const isConfirmedInactive =
+    activeCodes !== null && !activeCodes.has(parsed.countryCode);
+
+  if (parseLocalePrefix(parsed.innerPath) !== null) {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = isConfirmedInactive
+      ? strippedInnerPath
+      : `/${parsed.localeSlug}${strippedInnerPath === "/" ? "" : strippedInnerPath}`;
+    return NextResponse.redirect(redirectUrl, 308);
+  }
+
+  if (isConfirmedInactive) {
+    // Confirmed inactive draft market prefix (e.g. /en-us before US is activated) -> redirect to unprefixed path
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = parsed.innerPath;
     return NextResponse.redirect(redirectUrl, 307);
@@ -79,20 +116,22 @@ export async function proxy(request: NextRequest) {
     request: { headers: requestHeaders },
   });
 
-  const forwardedProto = request.headers
-    .get("x-forwarded-proto")
-    ?.split(",")[0]
-    ?.trim()
-    .toLowerCase();
-  const isHttps =
-    forwardedProto === "https" || request.nextUrl.protocol === "https:";
+  if (activeCodes !== null) {
+    const forwardedProto = request.headers
+      .get("x-forwarded-proto")
+      ?.split(",")[0]
+      ?.trim()
+      .toLowerCase();
+    const isHttps =
+      forwardedProto === "https" || request.nextUrl.protocol === "https:";
 
-  response.cookies.set(MARKET_COOKIE_NAME, parsed.countryCode, {
-    path: "/",
-    maxAge: COOKIE_MAX_AGE_SECONDS,
-    sameSite: "lax",
-    secure: isHttps,
-  });
+    response.cookies.set(MARKET_COOKIE_NAME, parsed.countryCode, {
+      path: "/",
+      maxAge: COOKIE_MAX_AGE_SECONDS,
+      sameSite: "lax",
+      secure: isHttps,
+    });
+  }
 
   return response;
 }

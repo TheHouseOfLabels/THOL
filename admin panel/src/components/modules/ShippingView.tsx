@@ -10,7 +10,7 @@ import type {
 import { ExternalLink, Plus, Search, Truck, X } from "lucide-react";
 import { useAdmin } from "@/context/AdminContext";
 import { useStaffBackendSession } from "@/hooks/useStaffBackendSession";
-import { safeHttpsUrl } from "@/lib/format";
+import { safeHttpsUrl, safeYyyyMmDd } from "@/lib/format";
 import {
   createAdminShipmentApi,
   fetchAdminOrdersApi,
@@ -138,14 +138,34 @@ export function ShippingView() {
         );
         return;
       }
+      const validatedDispatchDate = safeYyyyMmDd(formDispatchDate);
+      if (!validatedDispatchDate) {
+        pushToast(
+          "Valid Dispatch Date Required",
+          "Enter a valid calendar date in YYYY-MM-DD format.",
+          "danger",
+        );
+        return;
+      }
+      const validatedEstDate = formEstDate.trim()
+        ? safeYyyyMmDd(formEstDate)
+        : null;
+      if (formEstDate.trim() && !validatedEstDate) {
+        pushToast(
+          "Invalid Estimated Delivery Date",
+          "Enter a valid calendar date in YYYY-MM-DD format.",
+          "danger",
+        );
+        return;
+      }
       setMutating(true);
       try {
         await createAdminShipmentApi(selOrderId, {
           courierCompanyName: formCourier.trim(),
           trackingNumber: formAwb.trim(),
           trackingUrl: safeUrl,
-          dispatchDate: new Date(formDispatchDate).toISOString(),
-          estimatedDeliveryDate: formEstDate.trim() || null,
+          dispatchDate: validatedDispatchDate,
+          estimatedDeliveryDate: validatedEstDate,
           status: formStatus,
           internalNotes: formInternalNotes.trim() || null,
           notifyCustomer: true,

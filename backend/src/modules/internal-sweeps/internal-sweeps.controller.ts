@@ -11,9 +11,11 @@ import { ConfigService } from "@nestjs/config";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { SkipThrottle } from "@nestjs/throttler";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { lte } from "drizzle-orm";
 import { Public } from "../../common/decorators/public.decorator";
 import type { BackendEnv } from "../../config/env.schema";
 import { DatabaseService } from "../../database/database.service";
+import { idempotencyRecords } from "../../database/schema";
 import { CmsService } from "../cms/cms.service";
 import { InventoryReservationService } from "../inventory/inventory-reservation.service";
 import { MarketingService } from "../marketing/marketing.service";
@@ -125,6 +127,13 @@ export class InternalSweepsController {
       await runStep("marketingCampaigns", async () => ({
         triggeredCount: await this.marketingService.sweepScheduledCampaigns(),
       }));
+      await runStep("expiredIdempotencyRecords", async () => {
+        const deleted = await this.dbService.db
+          .delete(idempotencyRecords)
+          .where(lte(idempotencyRecords.expiresAt, new Date()))
+          .returning({ id: idempotencyRecords.id });
+        return { deletedCount: deleted.length };
+      });
     } finally {
       this.sweepInFlight = false;
     }

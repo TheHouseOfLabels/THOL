@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { useAdmin } from "@/context/AdminContext";
 import { useStaffBackendSession } from "@/hooks/useStaffBackendSession";
-import { resolveMediaAssetUrl } from "@/lib/catalog-api";
+import { isMfaRequiredError, resolveMediaAssetUrl } from "@/lib/catalog-api";
 import { exportCsv, formatINR, formatNumber, makeClientIdemKey, parseStrictInt } from "@/lib/format";
 import {
   adjustBulkStockApi,
@@ -112,6 +112,7 @@ export function InventoryView() {
   const [movementsTotal, setMovementsTotal] = useState(0);
 
   const [globalLowThreshold, setGlobalLowThreshold] = useState(3);
+  const [savedLowThreshold, setSavedLowThreshold] = useState(3);
   const [revealLowPublicly, setRevealLowPublicly] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -170,7 +171,7 @@ export function InventoryView() {
   }, [search]);
 
   const loadInventoryData = useCallback(async () => {
-    if (!actor) return;
+    if (!actor || !hasPermission("inventory", "view")) return;
     setLoading(true);
     setErrorMsg(null);
     try {
@@ -199,6 +200,7 @@ export function InventoryView() {
       setMovementsTotal(movRes.meta.total);
       if (settingsRes) {
         setGlobalLowThreshold(settingsRes.lowStockThreshold);
+        setSavedLowThreshold(settingsRes.lowStockThreshold);
         setRevealLowPublicly(settingsRes.revealLowStockPublicly);
       }
       if (alertsRes) {
@@ -511,13 +513,16 @@ export function InventoryView() {
         revealLowStockPublicly: nextReveal,
       });
       setGlobalLowThreshold(safeThresh);
+      setSavedLowThreshold(safeThresh);
       setRevealLowPublicly(nextReveal);
       pushToast("Global inventory display policy saved", undefined, "success");
       await loadInventoryData();
     } catch (err) {
       pushToast(
-        "Settings update restricted",
-        err instanceof Error ? err.message : "Requires elevated permissions/MFA",
+        isMfaRequiredError(err)
+          ? "Settings update restricted (Requires aal2 MFA)"
+          : "Settings update restricted",
+        err instanceof Error ? err.message : undefined,
         "warning",
       );
     }
@@ -589,12 +594,13 @@ export function InventoryView() {
                     onChange={(e) =>
                       setGlobalLowThreshold(Number(e.target.value))
                     }
-                    onBlur={() =>
+                    onBlur={() => {
+                      if (globalLowThreshold === savedLowThreshold) return;
                       void handleSaveGlobalSettings(
                         globalLowThreshold,
                         revealLowPublicly,
-                      )
-                    }
+                      );
+                    }}
                     disabled={!canEditSettings}
                     className="w-12 rounded border border-hairline bg-subtle px-1.5 py-0.5 text-center font-semibold tabular-nums"
                   />

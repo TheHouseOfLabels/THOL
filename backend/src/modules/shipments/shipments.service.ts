@@ -261,6 +261,14 @@ export class ShipmentsService {
           });
         }
 
+        if (order.orderStatus === "pending") {
+          throw new ConflictException({
+            code: "ORDER_NOT_CONFIRMED",
+            message:
+              "Cannot create a shipment for an unconfirmed pending order",
+          });
+        }
+
         await this.assertItemsBelongToOrder(tx, order.id, input.itemIds);
 
         const shipmentCode = `SHP-${new Date().getUTCFullYear()}-${randomBytes(3)
@@ -1088,8 +1096,12 @@ export class ShipmentsService {
     return rows.map((r) => {
       const ord = orderById.get(r.orderId);
       const addr = addrByOrderId.get(r.orderId);
+      const countryCode = (addr?.countryCode || "IN").trim().toUpperCase();
+      const countryName = addr?.country?.trim() || "India";
       const destination = addr
-        ? `${addr.city}, ${addr.state} – ${addr.pincode}`
+        ? countryCode !== "IN"
+          ? `${addr.city}, ${addr.state}${addr.pincode ? ` – ${addr.pincode}` : ""}, ${countryName}`
+          : `${addr.city}, ${addr.state} – ${addr.pincode}`
         : "India";
 
       return {

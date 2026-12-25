@@ -82,19 +82,26 @@ function wrapLayout(params: {
   ctaLabel?: string;
   ctaHref?: string | null;
   footerNote?: string;
+  storefrontBaseUrl: string;
 }): string {
   const greeting = params.recipientName
     ? `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#161412;">Dear ${esc(params.recipientName)},</p>`
     : `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#161412;">Greetings from The House Of Labels,</p>`;
 
   const safeHref = params.ctaHref ? safeHttpsHref(params.ctaHref) : null;
-  // Allow localhost storefront URL in local dev/staging CTA links
+  // Allow localhost storefront URL only outside production
+  const allowLocalhostHttp = process.env.NODE_ENV !== "production";
   const resolvedHref =
     safeHref ??
-    (typeof params.ctaHref === "string" &&
+    (allowLocalhostHttp &&
+    typeof params.ctaHref === "string" &&
     /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(params.ctaHref)
       ? params.ctaHref
       : null);
+
+  const footerDisplayUrl =
+    safeHttpsHref(params.storefrontBaseUrl)?.replace(/\/+$/, "") ??
+    (allowLocalhostHttp ? params.storefrontBaseUrl : "The House Of Labels");
 
   const ctaBlock =
     params.ctaLabel && resolvedHref
@@ -135,7 +142,7 @@ function wrapLayout(params: {
                 params.footerNote ??
                   "This is a transactional service email regarding your order or account at The House Of Labels.",
               )}</p>
-              <p style="margin:0;color:#787067;">The House Of Labels · Amritsar Atelier · https://thehouseoflabels.shop</p>
+              <p style="margin:0;color:#787067;">The House Of Labels · Amritsar Atelier · ${esc(footerDisplayUrl)}</p>
             </td>
           </tr>
         </table>
@@ -201,6 +208,7 @@ function renderTransactionalEmailInner(
         </p>`,
         ctaLabel: "Visit Your Account",
         ctaHref: `${cleanStoreUrl}/account`,
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,
@@ -224,6 +232,7 @@ function renderTransactionalEmailInner(
         </p>`,
         ctaLabel: "View Order Status",
         ctaHref: trackPageUrl,
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,
@@ -244,6 +253,7 @@ function renderTransactionalEmailInner(
         </p>`,
         ctaLabel: "View Order Details",
         ctaHref: trackPageUrl,
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,
@@ -264,6 +274,7 @@ function renderTransactionalEmailInner(
         </p>`,
         ctaLabel: "View Order Status",
         ctaHref: trackPageUrl,
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,
@@ -283,6 +294,7 @@ function renderTransactionalEmailInner(
         </p>`,
         ctaLabel: "View Order Progress",
         ctaHref: trackPageUrl,
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,
@@ -302,6 +314,7 @@ function renderTransactionalEmailInner(
         </p>`,
         ctaLabel: "View Order Details",
         ctaHref: trackPageUrl,
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,
@@ -348,6 +361,7 @@ function renderTransactionalEmailInner(
         </table>`,
         ctaLabel: trackingUrl ? "TRACK YOUR ORDER" : "View Order Status",
         ctaHref: trackingUrl ?? trackPageUrl,
+        storefrontBaseUrl: cleanStoreUrl,
       });
 
       const textParts = [
@@ -375,6 +389,7 @@ function renderTransactionalEmailInner(
         </p>`,
         ctaLabel: "View Order Summary",
         ctaHref: trackPageUrl,
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,
@@ -398,6 +413,7 @@ function renderTransactionalEmailInner(
         </p>`,
         ctaLabel: "View Your Orders",
         ctaHref: `${cleanStoreUrl}/account`,
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,
@@ -430,6 +446,7 @@ function renderTransactionalEmailInner(
         </p>`,
         ctaLabel: "View Account Orders",
         ctaHref: `${cleanStoreUrl}/account`,
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,
@@ -451,6 +468,7 @@ function renderTransactionalEmailInner(
         </p>`,
         ctaLabel: "View Return Status",
         ctaHref: `${cleanStoreUrl}/account`,
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,
@@ -489,6 +507,7 @@ function renderTransactionalEmailInner(
         }`,
         ctaLabel: reverseUrl ? "Track Reverse Shipment" : "View Return Status",
         ctaHref: reverseUrl ?? `${cleanStoreUrl}/account`,
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,
@@ -513,6 +532,7 @@ function renderTransactionalEmailInner(
         bodyHtml: `<p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#575049;">${esc(detail)}</p>`,
         ctaLabel: "Sign In Safely",
         ctaHref: `${cleanStoreUrl}/login`,
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,
@@ -541,6 +561,7 @@ function renderTransactionalEmailInner(
         </div>`,
         ctaLabel: "View Conversation",
         ctaHref: `${cleanStoreUrl}/account`,
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,
@@ -579,6 +600,7 @@ function renderTransactionalEmailInner(
         ctaHref: pdpUrl,
         footerNote:
           "You received this one-time alert because you asked to be notified when this item returned to stock.",
+        storefrontBaseUrl: cleanStoreUrl,
       });
       return {
         subject,

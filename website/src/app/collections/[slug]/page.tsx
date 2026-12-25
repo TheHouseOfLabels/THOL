@@ -3,7 +3,12 @@ import { cookies, headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { isSafeRelativePath } from "@thol/contracts";
 import { CollectionCatalog } from "@/components/collections/CollectionCatalog";
-import { absoluteUrl, buildMarketSeoAlternates, safeJsonLd } from "@/lib/seo";
+import {
+  absoluteUrl,
+  buildMarketSeoAlternates,
+  resolveOpenGraphLocale,
+  safeJsonLd,
+} from "@/lib/seo";
 import {
   fetchActiveStoreMarkets,
   parseLocalePrefix,
@@ -19,16 +24,29 @@ import type { CategoryInfo, Product } from "@/types/store";
 
 export const dynamic = "force-dynamic";
 
+function localizeSeoPath(innerPath: string, localePrefix?: string | null): string {
+  const clean = innerPath.startsWith("/") ? innerPath : `/${innerPath}`;
+  if (
+    localePrefix &&
+    localePrefix !== "/en-in" &&
+    parseLocalePrefix(`${localePrefix}/`)
+  ) {
+    return `${localePrefix}${clean === "/" ? "" : clean}`;
+  }
+  return clean;
+}
+
 async function loadCategoryOrCollection(
   slug: string,
   countryCode?: string,
 ): Promise<{
+  scopeKind: "category" | "collection";
   activeCategory?: CategoryInfo;
   categories: CategoryInfo[];
   initialProducts: Product[];
   initialTotal: number;
 } | null> {
-  const categories = await fetchStoreCategories().catch(() => []);
+  const categories = await fetchStoreCategories();
   const matchedCat = categories.find((c) => c.slug === slug);
 
   if (matchedCat) {
@@ -40,6 +58,7 @@ async function loadCategoryOrCollection(
       sort: "featured",
     });
     return {
+      scopeKind: "category",
       activeCategory: matchedCat,
       categories,
       initialProducts: prodRes.items,
@@ -47,7 +66,10 @@ async function loadCategoryOrCollection(
     };
   }
 
-  const colRes = await fetchStoreCollectionBySlug(slug, countryCode);
+  const colRes = await fetchStoreCollectionBySlug(slug, countryCode, {
+    page: 1,
+    limit: 18,
+  });
   if (colRes) {
     const colAsCategory: CategoryInfo = {
       slug: colRes.collection.slug,
@@ -62,10 +84,11 @@ async function loadCategoryOrCollection(
       featuredOrder: colRes.collection.displayOrder,
     };
     return {
+      scopeKind: "collection",
       activeCategory: colAsCategory,
       categories,
       initialProducts: colRes.products,
-      initialTotal: colRes.products.length,
+      initialTotal: colRes.meta.total,
     };
   }
 
@@ -97,19 +120,22 @@ export async function generateMetadata({
       cat.description ||
       `Explore handcrafted ${cat.name} by ${BRAND_INFO.designer} at ${BRAND_INFO.name}.`;
     const image = cat.image ? absoluteUrl(cat.image) : undefined;
+    const localePrefix = headerStore.get("x-thol-locale-prefix");
+    const localizedPath = localizeSeoPath(`/collections/${slug}`, localePrefix);
     return {
       title: cat.name,
       description,
       alternates: buildMarketSeoAlternates(
         `/collections/${slug}`,
         activeMarkets,
-        headerStore.get("x-thol-locale-prefix"),
+        localePrefix,
       ),
       openGraph: {
         type: "website",
         title: `${cat.name} | ${BRAND_INFO.name}`,
         description,
-        url: absoluteUrl(`/collections/${slug}`),
+        url: absoluteUrl(localizedPath),
+        locale: resolveOpenGraphLocale(activeMarkets, localePrefix),
         siteName: BRAND_INFO.name,
         images: image ? [{ url: image, alt: cat.name }] : undefined,
       },
@@ -166,7 +192,10 @@ export default async function CategoryDetailPage({
   }
 
   const activeCategory = resolved?.activeCategory;
-  const pageUrl = absoluteUrl(`/collections/${slug}`);
+  const localePrefix = headerStore.get("x-thol-locale-prefix");
+  const pageUrl = absoluteUrl(localizeSeoPath(`/collections/${slug}`, localePrefix));
+  const homeUrl = absoluteUrl(localizeSeoPath("/", localePrefix));
+  const collectionsUrl = absoluteUrl(localizeSeoPath("/collections", localePrefix));
 
   const structuredData = activeCategory
     ? {
@@ -177,7 +206,7 @@ export default async function CategoryDetailPage({
             name: activeCategory.name,
             description: activeCategory.description,
             url: pageUrl,
-            isPartOf: { "@id": `${absoluteUrl("/")}#website` },
+            isPartOf: { "@id": `${homeUrl}#website` },
           },
           {
             "@type": "BreadcrumbList",
@@ -186,13 +215,13 @@ export default async function CategoryDetailPage({
                 "@type": "ListItem",
                 position: 1,
                 name: "Home",
-                item: absoluteUrl("/"),
+                item: homeUrl,
               },
               {
                 "@type": "ListItem",
                 position: 2,
                 name: "Collections",
-                item: absoluteUrl("/collections"),
+                item: collectionsUrl,
               },
               {
                 "@type": "ListItem",
@@ -215,7 +244,9 @@ export default async function CategoryDetailPage({
         />
       )}
       <CollectionCatalog
+        key={slug}
         activeCategory={activeCategory}
+        activeScopeKind={resolved?.scopeKind}
         categories={resolved?.categories ?? []}
         initialProducts={resolved?.initialProducts ?? []}
         initialTotal={resolved?.initialTotal ?? 0}

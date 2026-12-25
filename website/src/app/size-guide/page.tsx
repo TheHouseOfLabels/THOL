@@ -1,12 +1,41 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { EditorialPageShell } from "@/components/layout/EditorialPageShell";
+import {
+  absoluteUrl,
+  buildMarketSeoAlternates,
+  resolveOpenGraphLocale,
+} from "@/lib/seo";
+import { fetchActiveStoreMarkets } from "@/lib/store-markets-api";
 import { BRAND_INFO, SIZE_GUIDE_ROWS } from "@/lib/tokens";
 
-export const metadata: Metadata = {
-  title: "Size & Fit Guide",
-  description: "Garment sizing chart (XS to 3XL), measurement tips, and Custom Tailoring at The House Of Labels.",
-};
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const headerStore = await headers();
+  const activeMarkets = await fetchActiveStoreMarkets().catch(() => []);
+  const localePrefix = headerStore.get("x-thol-locale-prefix");
+  const alternates = buildMarketSeoAlternates(
+    "/size-guide",
+    activeMarkets,
+    localePrefix,
+  );
+  const title = "Size & Fit Guide";
+  const description =
+    "Garment sizing chart (XS to 3XL), measurement tips, and Custom Tailoring at The House Of Labels.";
+  return {
+    title,
+    description,
+    alternates,
+    openGraph: {
+      title,
+      description,
+      url: absoluteUrl(alternates.canonical),
+      locale: resolveOpenGraphLocale(activeMarkets, localePrefix),
+    },
+  };
+}
 
 export default function SizeGuidePage() {
   return (

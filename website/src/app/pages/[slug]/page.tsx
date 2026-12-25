@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { isSafeCtaUrl } from "@thol/contracts";
+import { isSafeCtaUrl, isSafeRelativePath } from "@thol/contracts";
 import { EditorialPageShell } from "@/components/layout/EditorialPageShell";
-import { buildMarketSeoAlternates } from "@/lib/seo";
+import {
+  absoluteUrl,
+  buildMarketSeoAlternates,
+  resolveOpenGraphLocale,
+} from "@/lib/seo";
 import { fetchActiveStoreMarkets } from "@/lib/store-markets-api";
 import { fetchStoreCmsPage } from "@/lib/store-phase45-api";
 
@@ -25,14 +30,22 @@ export async function generateMetadata({
   ]);
   if (!page) return { title: "Page Not Found" };
 
+  const localePrefix = headerStore.get("x-thol-locale-prefix");
+  const alternates = buildMarketSeoAlternates(
+    `/pages/${slug}`,
+    activeMarkets,
+    localePrefix,
+  );
   return {
     title: page.title,
     description: page.description ?? undefined,
-    alternates: buildMarketSeoAlternates(
-      `/pages/${slug}`,
-      activeMarkets,
-      headerStore.get("x-thol-locale-prefix"),
-    ),
+    alternates,
+    openGraph: {
+      title: page.title,
+      description: page.description ?? undefined,
+      url: absoluteUrl(alternates.canonical),
+      locale: resolveOpenGraphLocale(activeMarkets, localePrefix),
+    },
     ...(previewToken ? { robots: { index: false, follow: false } } : {}),
   };
 }
@@ -79,17 +92,26 @@ export default async function DynamicCmsPage({
                 </p>
               )}
               {sec.ctaLabel && safeCtaUrl && (
-                <a
-                  href={safeCtaUrl}
-                  rel={
-                    safeCtaUrl.startsWith("https://")
-                      ? "noopener noreferrer"
-                      : undefined
-                  }
-                  className="mt-4 inline-flex rounded-full bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-wider text-canvas"
-                >
-                  {sec.ctaLabel}
-                </a>
+                isSafeRelativePath(safeCtaUrl) ? (
+                  <Link
+                    href={safeCtaUrl}
+                    className="mt-4 inline-flex rounded-full bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-wider text-canvas"
+                  >
+                    {sec.ctaLabel}
+                  </Link>
+                ) : (
+                  <a
+                    href={safeCtaUrl}
+                    rel={
+                      safeCtaUrl.startsWith("https://")
+                        ? "noopener noreferrer"
+                        : undefined
+                    }
+                    className="mt-4 inline-flex rounded-full bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-wider text-canvas"
+                  >
+                    {sec.ctaLabel}
+                  </a>
+                )
               )}
             </section>
           );

@@ -3,11 +3,7 @@
 import { useState } from "react";
 import type { AuthenticatedActorDto } from "@thol/contracts";
 import { KeyRound, LogOut, ShieldCheck } from "lucide-react";
-import {
-  AdminApiError,
-  clearStoredStaffToken,
-  loginStaffBackend,
-} from "@/lib/catalog-api";
+import { AdminApiError, loginStaffBackend } from "@/lib/catalog-api";
 
 interface StaffApiSessionBannerProps {
   actor: AuthenticatedActorDto | null;
@@ -31,14 +27,13 @@ export function StaffApiSessionBanner({
         <div className="flex items-center gap-2 text-emerald-900">
           <ShieldCheck className="h-4 w-4 text-emerald-700" />
           <span>
-            Live Catalog API Connected: <strong>{actor.email}</strong> (
+            Live API Connected: <strong>{actor.email}</strong> (
             {actor.staffRole} · {actor.aal.toUpperCase()})
           </span>
         </div>
         <button
           type="button"
           onClick={() => {
-            clearStoredStaffToken();
             onSignedOut();
           }}
           className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-white px-2.5 py-1 font-medium text-emerald-900 hover:bg-emerald-100"

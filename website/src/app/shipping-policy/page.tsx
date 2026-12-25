@@ -1,12 +1,41 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { EditorialPageShell } from "@/components/layout/EditorialPageShell";
+import {
+  absoluteUrl,
+  buildMarketSeoAlternates,
+  resolveOpenGraphLocale,
+} from "@/lib/seo";
+import { fetchActiveStoreMarkets } from "@/lib/store-markets-api";
 import { BRAND_INFO } from "@/lib/tokens";
 
-export const metadata: Metadata = {
-  title: "Shipping Policy",
-  description: "Shipping, tracking number dispatch, and delivery timeframe information for The House Of Labels.",
-};
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const headerStore = await headers();
+  const activeMarkets = await fetchActiveStoreMarkets().catch(() => []);
+  const localePrefix = headerStore.get("x-thol-locale-prefix");
+  const alternates = buildMarketSeoAlternates(
+    "/shipping-policy",
+    activeMarkets,
+    localePrefix,
+  );
+  const title = "Shipping Policy";
+  const description =
+    "Shipping charges, tracking number dispatch, and delivery timeframe information for The House Of Labels.";
+  return {
+    title,
+    description,
+    alternates,
+    openGraph: {
+      title,
+      description,
+      url: absoluteUrl(alternates.canonical),
+      locale: resolveOpenGraphLocale(activeMarkets, localePrefix),
+    },
+  };
+}
 
 export default function ShippingPolicyPage() {
   return (
@@ -23,6 +52,9 @@ export default function ShippingPolicyPage() {
             Order Tracking
           </Link>{" "}
           page.
+        </p>
+        <p>
+          Exact shipping charges, available delivery methods, courier eligibility, and any free-shipping threshold for your destination are calculated and displayed at checkout before payment.
         </p>
         <p>
           During seasonal launches, festive rushes, or promotional periods, atelier preparation and courier transit timelines may take longer than standard dispatch windows.
@@ -48,9 +80,6 @@ export default function ShippingPolicyPage() {
             {BRAND_INFO.phoneDisplay}
           </a>
           .
-        </p>
-        <p className="text-xs text-ink-muted">
-          Note: Exact domestic/international shipping fee thresholds pending final logistics confirmation by brand operations.
         </p>
       </section>
     </EditorialPageShell>

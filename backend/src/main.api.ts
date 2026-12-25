@@ -31,14 +31,26 @@ export function configureAppSecurityAndDocs(
   app.enableShutdownHooks();
   app.setGlobalPrefix(apiPrefix);
   const cleanPrefix = apiPrefix.replace(/^\/+|\/+$/g, "");
-  app.use(
-    `/${cleanPrefix}/admin/media/direct-upload`,
-    express.raw({ type: "*/*", limit: "55mb" }),
+  const supabaseServiceKey = config.get("SUPABASE_SERVICE_ROLE_KEY", {
+    infer: true,
+  });
+  const supabaseUrl = config.get("SUPABASE_URL", { infer: true });
+  const isSupabaseStorageConfigured = Boolean(
+    supabaseServiceKey &&
+      !supabaseServiceKey.startsWith("replace-with-") &&
+      !supabaseUrl.includes("127.0.0.1") &&
+      !supabaseUrl.includes("localhost"),
   );
-  app.use(
-    `/${cleanPrefix}/admin/cms/assets/direct-upload`,
-    express.raw({ type: "*/*", limit: "16mb" }),
-  );
+  if (!isSupabaseStorageConfigured) {
+    app.use(
+      `/${cleanPrefix}/admin/media/direct-upload`,
+      express.raw({ type: "*/*", limit: "55mb" }),
+    );
+    app.use(
+      `/${cleanPrefix}/admin/cms/assets/direct-upload`,
+      express.raw({ type: "*/*", limit: "16mb" }),
+    );
+  }
   // Capture exact raw Buffer ONLY on webhook routes so HMAC verification has exact bytes
   // without doubling memory allocation across high-traffic JSON requests.
   app.use(
@@ -50,8 +62,9 @@ export function configureAppSecurityAndDocs(
           url?: string;
           rawBody?: Buffer;
         };
-        const target = rawReq.originalUrl ?? rawReq.url ?? "";
-        if (target.includes("/webhooks")) {
+        const rawPath =
+          (rawReq.originalUrl ?? rawReq.url ?? "").split("?")[0] ?? "";
+        if (rawPath.startsWith(`/${cleanPrefix}/webhooks/`)) {
           rawReq.rawBody = Buffer.from(buf);
         }
       },
@@ -95,10 +108,22 @@ async function bootstrap(): Promise<void> {
     bufferLogs: true,
     bodyParser: false,
   });
-  app.useLogger(app.get(Logger));
+  const logger = app.get(Logger);
+  app.useLogger(logger);
   const config = app.get<ConfigService<BackendEnv, true>>(ConfigService);
 
   configureAppSecurityAndDocs(app, config);
+
+  const nodeEnv = config.get("NODE_ENV", { infer: true });
+  const mfaMode = config.get("MFA_ENFORCEMENT_MODE", { infer: true });
+  if (
+    (nodeEnv === "production" || nodeEnv === "staging") &&
+    mfaMode === "off"
+  ) {
+    logger.warn(
+      `SECURITY WARNING: MFA_ENFORCEMENT_MODE is set to 'off' in ${nodeEnv}. Elevated admin endpoints do not require aal2 MFA until re-enabled.`,
+    );
+  }
 
   const port = config.get("PORT", { infer: true });
   await app.listen(port);

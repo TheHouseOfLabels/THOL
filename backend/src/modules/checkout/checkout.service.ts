@@ -22,7 +22,7 @@ import {
   type TaxPricingMode,
 } from "@thol/contracts";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lte } from "drizzle-orm";
 import type { BackendEnv } from "../../config/env.schema";
 import { DatabaseService, type DrizzleDb } from "../../database/database.service";
 import {
@@ -953,7 +953,7 @@ export class CheckoutService {
     const ownerKey = stableOwnerKey(owner);
     const requestHash = sha256Json(input);
 
-    // Pre-check idempotency fast path
+    // Pre-check idempotency fast path (ignore expired records)
     const [existingIdem] = await this.dbService.db
       .select()
       .from(idempotencyRecords)
@@ -962,6 +962,7 @@ export class CheckoutService {
           eq(idempotencyRecords.scope, "checkout_submit"),
           eq(idempotencyRecords.ownerKey, ownerKey),
           eq(idempotencyRecords.idempotencyKey, idempotencyKey),
+          gt(idempotencyRecords.expiresAt, new Date()),
         ),
       )
       .limit(1);
@@ -990,6 +991,18 @@ export class CheckoutService {
           [`checkout:${ownerKey}:${idempotencyKey}`],
         );
 
+        const nowCheck = new Date();
+        await tx
+          .delete(idempotencyRecords)
+          .where(
+            and(
+              eq(idempotencyRecords.scope, "checkout_submit"),
+              eq(idempotencyRecords.ownerKey, ownerKey),
+              eq(idempotencyRecords.idempotencyKey, idempotencyKey),
+              lte(idempotencyRecords.expiresAt, nowCheck),
+            ),
+          );
+
         const [txIdem] = await tx
           .select()
           .from(idempotencyRecords)
@@ -998,6 +1011,7 @@ export class CheckoutService {
               eq(idempotencyRecords.scope, "checkout_submit"),
               eq(idempotencyRecords.ownerKey, ownerKey),
               eq(idempotencyRecords.idempotencyKey, idempotencyKey),
+              gt(idempotencyRecords.expiresAt, nowCheck),
             ),
           )
           .limit(1);
@@ -1256,6 +1270,20 @@ export class CheckoutService {
             message:
               postalCheck.message ??
               `Invalid postal code for ${breakdown.market.countryName}.`,
+          });
+        }
+
+        // Enforce market.allowedPaymentMethods when configured non-empty
+        if (
+          Array.isArray(breakdown.market.allowedPaymentMethods) &&
+          breakdown.market.allowedPaymentMethods.length > 0 &&
+          !breakdown.market.allowedPaymentMethods
+            .map((m) => m.trim().toLowerCase())
+            .includes(input.paymentMethod.trim().toLowerCase())
+        ) {
+          throw new UnprocessableEntityException({
+            code: "PAYMENT_METHOD_NOT_ALLOWED",
+            message: `Payment method '${input.paymentMethod}' is not enabled for ${breakdown.market.countryName}.`,
           });
         }
 

@@ -1,11 +1,41 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import Link from "next/link";
 import { EditorialPageShell } from "@/components/layout/EditorialPageShell";
+import {
+  absoluteUrl,
+  buildMarketSeoAlternates,
+  resolveOpenGraphLocale,
+} from "@/lib/seo";
+import { fetchActiveStoreMarkets } from "@/lib/store-markets-api";
 import { BRAND_INFO } from "@/lib/tokens";
 
-export const metadata: Metadata = {
-  title: "Terms & Conditions",
-  description: "Terms of use for browsing and ordering from The House Of Labels.",
-};
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const headerStore = await headers();
+  const activeMarkets = await fetchActiveStoreMarkets().catch(() => []);
+  const localePrefix = headerStore.get("x-thol-locale-prefix");
+  const alternates = buildMarketSeoAlternates(
+    "/terms",
+    activeMarkets,
+    localePrefix,
+  );
+  const title = "Terms & Conditions";
+  const description =
+    "Terms of use for browsing and ordering from The House Of Labels.";
+  return {
+    title,
+    description,
+    alternates,
+    openGraph: {
+      title,
+      description,
+      url: absoluteUrl(alternates.canonical),
+      locale: resolveOpenGraphLocale(activeMarkets, localePrefix),
+    },
+  };
+}
 
 export default function TermsPage() {
   return (
@@ -22,20 +52,28 @@ export default function TermsPage() {
       </section>
 
       <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-2xl text-ink">2. Pricing &amp; Promotional Codes</h2>
+        <h2 className="font-display text-2xl text-ink">2. Pricing, Checkout Quotes &amp; Promotional Codes</h2>
         <p>
-          Prices are displayed in Indian Rupees (INR) for India orders and in the currency of your selected shipping market when international markets are enabled. Final totals, shipping charges, applicable taxes, and any promotional code discounts are confirmed by our checkout quote before order placement and cannot be redeemed for cash.
+          Prices are displayed in Indian Rupees (INR) for India orders and in the currency of your selected shipping market when international markets are enabled. Final totals, shipping charges, applicable taxes, and any promotional code discounts are confirmed at checkout before order placement and cannot be redeemed for cash.
         </p>
       </section>
 
       <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-2xl text-ink">3. Governing Contact</h2>
+        <h2 className="font-display text-2xl text-ink">3. Shipping, Returns &amp; Store Contact</h2>
         <p>
-          The House Of Labels flagship operates at {BRAND_INFO.address}. Reach us at{" "}
+          Orders are subject to our{" "}
+          <Link href="/shipping-policy" className="font-semibold text-ink underline underline-offset-4">
+            Shipping Policy
+          </Link>{" "}
+          and{" "}
+          <Link href="/return-policy" className="font-semibold text-ink underline underline-offset-4">
+            Return &amp; Refund Policy
+          </Link>
+          . The House Of Labels flagship operates at {BRAND_INFO.address}. Reach us at{" "}
           <a href={`mailto:${BRAND_INFO.email}`} className="font-semibold text-ink underline">
             {BRAND_INFO.email}
           </a>{" "}
-          for any clarification. Legal review of full jurisdiction clauses pending final sign-off.
+          for any clarification.
         </p>
       </section>
     </EditorialPageShell>

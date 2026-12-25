@@ -274,9 +274,13 @@ export class RbacService {
         }
       } else {
         const supabaseAdmin = this.authService.getServiceRoleSupabaseClient();
+        const adminPanelUrl = this.configService.get("ADMIN_PANEL_URL", {
+          infer: true,
+        });
         const { data, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(
           normalizedEmail,
           {
+            ...(adminPanelUrl ? { redirectTo: adminPanelUrl } : {}),
             data: {
               full_name: input.fullName,
               invited_role: input.roleKey,
@@ -383,6 +387,18 @@ export class RbacService {
       throw new BadRequestException({
         code: "VALIDATION_ERROR",
         message: "Disabled staff status requires isActive = false",
+      });
+    }
+    if (nextStatus === "active" && !input.isActive) {
+      throw new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message: "Active staff status requires isActive = true",
+      });
+    }
+    if (nextStatus === "invited" && input.isActive) {
+      throw new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message: "Invited staff status requires isActive = false",
       });
     }
 

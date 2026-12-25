@@ -28,6 +28,7 @@ export function NewArrivalsSection({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [interacted, setInteracted] = useState(false);
+  const displayedItems = interacted ? items : initialProducts.slice(0, 8);
 
   useEffect(() => {
     if (!interacted) return;
@@ -38,7 +39,7 @@ export function NewArrivalsSection({
       try {
         const res = await fetchStoreProducts({
           category: activeTab === "whats-new" ? undefined : activeTab,
-          isNewArrival: activeTab === "whats-new" ? true : undefined,
+          isNewArrival: true,
           country: activeMarket.countryCode,
           limit: 8,
           sort: "newest",
@@ -111,13 +112,13 @@ export function NewArrivalsSection({
             />
           ))}
         </div>
-      ) : items.length === 0 ? (
+      ) : displayedItems.length === 0 ? (
         <div className="mt-6 rounded-md border border-hairline bg-champagne/40 p-8 text-center text-sm text-ink-secondary">
           No new arrival items are currently published in this category.
         </div>
       ) : (
         <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 lg:grid-cols-4">
-          {items.map((product) => (
+          {displayedItems.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>

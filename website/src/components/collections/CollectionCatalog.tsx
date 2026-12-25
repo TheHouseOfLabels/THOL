@@ -24,10 +24,17 @@ import { DraggableBottomSheetBody } from "@/components/ui/MobileBottomSheet";
 
 interface CollectionCatalogProps {
   activeCategory?: CategoryInfo;
+  activeScopeKind?: "category" | "collection";
   categories?: CategoryInfo[];
   initialProducts?: Product[];
   initialTotal?: number;
   initialQuery?: string;
+  initialCategories?: string[];
+  initialSizes?: SizeOption[];
+  initialColors?: string[];
+  initialFabrics?: string[];
+  initialInStockOnly?: boolean;
+  initialSort?: SortOption;
   initialMinPricePaise?: number;
   initialMaxPricePaise?: number;
   initialError?: string | null;
@@ -35,33 +42,35 @@ interface CollectionCatalogProps {
 
 const COLOR_FAMILIES = [
   { label: "Pink & Rose", query: "pink", hex: "#D14D72" },
-  { label: "Red & Rust", query: "rust", hex: "#9E2A2B" },
+  { label: "Red", query: "red", hex: "#9E2A2B" },
+  { label: "Maroon & Wine", query: "maroon", hex: "#6A1B2A" },
+  { label: "Rust & Orange", query: "rust", hex: "#B55239" },
   { label: "Green & Emerald", query: "green", hex: "#1B5E42" },
   { label: "Blue & Navy", query: "blue", hex: "#1E3F7D" },
   { label: "Black & Charcoal", query: "black", hex: "#181716" },
-  { label: "Yellow & Gold", query: "yellow", hex: "#D6A32A" },
-  { label: "Purple & Violet", query: "violet", hex: "#522D6D" },
+  { label: "Yellow & Mustard", query: "yellow", hex: "#D6A32A" },
+  { label: "Purple & Violet", query: "purple", hex: "#522D6D" },
   { label: "Ivory & Neutrals", query: "ivory", hex: "#E5DDD0" },
 ];
 
 const PRICE_RANGES = [
   { id: "all", label: "All Prices", minPaise: undefined, maxPaise: undefined },
-  { id: "under-15k", label: "Under ₹15,000", minPaise: 0, maxPaise: 1500000 },
+  { id: "under-15k", label: "Under ₹15,000", minPaise: 0, maxPaise: 1499999 },
   {
     id: "15k-25k",
-    label: "₹15,000 – ₹25,000",
+    label: "₹15,000 – ₹24,999",
     minPaise: 1500000,
-    maxPaise: 2500000,
+    maxPaise: 2499999,
   },
   {
     id: "25k-40k",
-    label: "₹25,000 – ₹40,000",
+    label: "₹25,000 – ₹39,999",
     minPaise: 2500000,
-    maxPaise: 4000000,
+    maxPaise: 3999999,
   },
   {
     id: "above-40k",
-    label: "Above ₹40,000",
+    label: "₹40,000 & Above",
     minPaise: 4000000,
     maxPaise: undefined,
   },
@@ -82,13 +91,30 @@ const ALL_SIZES: SizeOption[] = [
 
 function resolveInitialPriceRangeId(min?: number, max?: number): string {
   if (min === undefined && max === undefined) return "all";
-  if (min === undefined && max !== undefined && max <= 1500000) return "under-15k";
-  if (min === 0 && max !== undefined && max <= 1500000) return "under-15k";
-  if (min !== undefined && min >= 1500000 && max !== undefined && max <= 2500100)
+  if ((min === undefined || min === 0) && max !== undefined && max <= 1500000) {
+    return "under-15k";
+  }
+  if (
+    min !== undefined &&
+    min >= 1500000 &&
+    min < 2500000 &&
+    max !== undefined &&
+    max <= 2500000
+  ) {
     return "15k-25k";
-  if (min !== undefined && min >= 2500000 && max !== undefined && max <= 4000100)
+  }
+  if (
+    min !== undefined &&
+    min >= 2500000 &&
+    min < 4000000 &&
+    max !== undefined &&
+    max <= 4000000
+  ) {
     return "25k-40k";
-  if (min !== undefined && min >= 4000000 && max === undefined) return "above-40k";
+  }
+  if (min !== undefined && min >= 4000000 && max === undefined) {
+    return "above-40k";
+  }
   return "all";
 }
 
@@ -109,10 +135,17 @@ function mapSortToApi(sort: SortOption) {
 
 export function CollectionCatalog({
   activeCategory,
+  activeScopeKind = "category",
   categories = [],
   initialProducts = [],
   initialTotal,
   initialQuery = "",
+  initialCategories = [],
+  initialSizes = [],
+  initialColors = [],
+  initialFabrics = [],
+  initialInStockOnly = false,
+  initialSort = "featured",
   initialMinPricePaise,
   initialMaxPricePaise,
   initialError = null,
@@ -127,30 +160,51 @@ export function CollectionCatalog({
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(initialError);
 
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(
+    initialCategories,
+  );
   const [priceRangeId, setPriceRangeId] = useState<string>(() =>
     resolveInitialPriceRangeId(initialMinPricePaise, initialMaxPricePaise),
   );
-  const [selectedSizes, setSelectedSizes] = useState<SizeOption[]>([]);
-  const [selectedColors, setSelectedColors] = useState<string[]>([]);
-  const [selectedFabrics, setSelectedFabrics] = useState<string[]>([]);
-  const [inStockOnly, setInStockOnly] = useState(false);
-  const [sortBy, setSortBy] = useState<SortOption>("featured");
+  const [selectedSizes, setSelectedSizes] = useState<SizeOption[]>(
+    initialSizes,
+  );
+  const [selectedColors, setSelectedColors] = useState<string[]>(initialColors);
+  const [selectedFabrics, setSelectedFabrics] =
+    useState<string[]>(initialFabrics);
+  const [inStockOnly, setInStockOnly] = useState(initialInStockOnly);
+  const [sortBy, setSortBy] = useState<SortOption>(initialSort);
   const [gridCols, setGridCols] = useState<3 | 4>(3);
   const [limit, setLimit] = useState(18);
   const [marketTick, setMarketTick] = useState(0);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const hasInteractedRef = useRef(false);
+  const fetchAbortRef = useRef<AbortController | null>(null);
 
   const filterDialogRef = useRef<HTMLDialogElement>(null);
 
+  const initialCatsKey = initialCategories.join("|");
+  const initialSizesKey = initialSizes.join("|");
+  const initialColorsKey = initialColors.join("|");
+  const initialFabricsKey = initialFabrics.join("|");
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      fetchAbortRef.current?.abort();
       hasInteractedRef.current = false;
       setProducts(initialProducts);
       setFacetSourceProducts(initialProducts);
       setTotalCount(initialTotal ?? initialProducts.length);
       setApiError(initialError);
+      setSelectedCategories(initialCatsKey ? initialCatsKey.split("|") : []);
+      setSelectedSizes(
+        initialSizesKey ? (initialSizesKey.split("|") as SizeOption[]) : [],
+      );
+      setSelectedColors(initialColorsKey ? initialColorsKey.split("|") : []);
+      setSelectedFabrics(initialFabricsKey ? initialFabricsKey.split("|") : []);
+      setInStockOnly(initialInStockOnly);
+      setSortBy(initialSort);
+      setLimit(18);
       setPriceRangeId(
         resolveInitialPriceRangeId(initialMinPricePaise, initialMaxPricePaise),
       );
@@ -158,13 +212,26 @@ export function CollectionCatalog({
     return () => window.clearTimeout(timer);
   }, [
     activeCategory?.slug,
+    activeScopeKind,
+    initialCatsKey,
+    initialColorsKey,
     initialError,
+    initialFabricsKey,
+    initialInStockOnly,
     initialMaxPricePaise,
     initialMinPricePaise,
     initialProducts,
     initialQuery,
+    initialSizesKey,
+    initialSort,
     initialTotal,
   ]);
+
+  useEffect(() => {
+    return () => {
+      fetchAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     const dialog = filterDialogRef.current;
@@ -175,37 +242,57 @@ export function CollectionCatalog({
 
   const allFabrics = useMemo(() => {
     return [
-      ...new Set(facetSourceProducts.map((p) => p.fabric).filter(Boolean)),
+      ...new Set(
+        [...facetSourceProducts.map((p) => p.fabric), ...selectedFabrics].filter(
+          Boolean,
+        ),
+      ),
     ].sort();
-  }, [facetSourceProducts]);
+  }, [facetSourceProducts, selectedFabrics]);
 
   const activeCategorySlug = activeCategory?.slug;
 
   const fetchFiltered = useCallback(async () => {
+    fetchAbortRef.current?.abort();
+    const controller = new AbortController();
+    fetchAbortRef.current = controller;
+
     setLoading(true);
     setApiError(null);
     try {
       const range =
         PRICE_RANGES.find((r) => r.id === priceRangeId) || PRICE_RANGES[0]!;
 
-      const res = await fetchStoreProducts({
-        q: initialQuery.trim() || undefined,
-        category: activeCategorySlug || undefined,
-        categories:
-          !activeCategorySlug && selectedCategories.length > 0
-            ? selectedCategories
-            : undefined,
-        country: activeMarket.countryCode,
-        sizes: selectedSizes.length > 0 ? selectedSizes : undefined,
-        inStockOnly: inStockOnly ? true : undefined,
-        colors: selectedColors.length > 0 ? selectedColors : undefined,
-        fabrics: selectedFabrics.length > 0 ? selectedFabrics : undefined,
-        minPricePaise: isInternational ? undefined : range.minPaise,
-        maxPricePaise: isInternational ? undefined : range.maxPaise,
-        sort: mapSortToApi(sortBy),
-        page: 1,
-        limit,
-      });
+      const res = await fetchStoreProducts(
+        {
+          q: initialQuery.trim() || undefined,
+          category:
+            activeCategorySlug && activeScopeKind !== "collection"
+              ? activeCategorySlug
+              : undefined,
+          collection:
+            activeCategorySlug && activeScopeKind === "collection"
+              ? activeCategorySlug
+              : undefined,
+          categories:
+            !activeCategorySlug && selectedCategories.length > 0
+              ? selectedCategories
+              : undefined,
+          country: activeMarket.countryCode,
+          sizes: selectedSizes.length > 0 ? selectedSizes : undefined,
+          inStockOnly: inStockOnly ? true : undefined,
+          colors: selectedColors.length > 0 ? selectedColors : undefined,
+          fabrics: selectedFabrics.length > 0 ? selectedFabrics : undefined,
+          minPricePaise: isInternational ? undefined : range.minPaise,
+          maxPricePaise: isInternational ? undefined : range.maxPaise,
+          sort: mapSortToApi(sortBy),
+          page: 1,
+          limit,
+        },
+        { signal: controller.signal },
+      );
+
+      if (controller.signal.aborted) return;
 
       setProducts(res.items);
       if (selectedFabrics.length === 0 && res.items.length > 0) {
@@ -219,14 +306,24 @@ export function CollectionCatalog({
       }
       setTotalCount(res.meta.total);
     } catch (err) {
+      if (
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === "AbortError") ||
+        (err instanceof Error && err.name === "AbortError")
+      ) {
+        return;
+      }
       setApiError(
         err instanceof Error ? err.message : "Failed to load catalog",
       );
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, [
     activeCategorySlug,
+    activeScopeKind,
     activeMarket.countryCode,
     isInternational,
     selectedCategories,
@@ -255,6 +352,57 @@ export function CollectionCatalog({
     if (!hasInteractedRef.current) return;
     void fetchFiltered();
   }, [fetchFiltered, marketTick]);
+
+  // Keep URL query params synced with active filters/sort so reloads and shares preserve state
+  useEffect(() => {
+    if (!hasInteractedRef.current || typeof window === "undefined") return;
+    const params = new URLSearchParams();
+    if (initialQuery.trim()) params.set("q", initialQuery.trim());
+    if (!activeCategorySlug && selectedCategories.length > 0) {
+      params.set("categories", selectedCategories.join(","));
+    }
+    if (selectedSizes.length > 0) {
+      params.set("sizes", selectedSizes.join(","));
+    }
+    if (selectedColors.length > 0) {
+      params.set("colors", selectedColors.join(","));
+    }
+    if (selectedFabrics.length > 0) {
+      params.set("fabrics", selectedFabrics.join(","));
+    }
+    if (inStockOnly) {
+      params.set("inStockOnly", "true");
+    }
+    if (sortBy !== "featured") {
+      params.set("sort", sortBy);
+    }
+    if (!isInternational && priceRangeId !== "all") {
+      const range = PRICE_RANGES.find((r) => r.id === priceRangeId);
+      if (range?.minPaise !== undefined) {
+        params.set("minPricePaise", String(range.minPaise));
+      }
+      if (range?.maxPaise !== undefined) {
+        params.set("maxPricePaise", String(range.maxPaise));
+      }
+    }
+    const qs = params.toString();
+    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [
+    activeCategorySlug,
+    inStockOnly,
+    initialQuery,
+    isInternational,
+    priceRangeId,
+    selectedCategories,
+    selectedColors,
+    selectedFabrics,
+    selectedSizes,
+    sortBy,
+  ]);
 
   const markInteracted = () => {
     hasInteractedRef.current = true;
@@ -338,6 +486,7 @@ export function CollectionCatalog({
 
   const handleRemoveChip = (chip: ActiveChip) => {
     markInteracted();
+    setLimit(18);
     switch (chip.kind) {
       case "category":
         setSelectedCategories((prev) => prev.filter((c) => c !== chip.value));
@@ -558,6 +707,7 @@ export function CollectionCatalog({
           onChange={(e) => {
             markInteracted();
             setInStockOnly(e.target.checked);
+            setLimit(18);
           }}
           className="h-4 w-4 accent-obsidian"
         />
@@ -569,7 +719,7 @@ export function CollectionCatalog({
     <>
       <CategoryStoryStrip categories={categories} />
 
-      <div className="mx-auto max-w-[1440px] px-3 pb-24 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-8">
+      <div className="mx-auto max-w-[1440px] px-3 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-8">
         {/* Breadcrumb */}
         <nav
           aria-label="Breadcrumb"

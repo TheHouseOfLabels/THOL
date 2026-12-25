@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Images, Play, X } from "lucide-react";
+import { ArrowRight, Images, X } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { useMarket } from "@/context/MarketContext";
 import { LOOKBOOK_REEL_ITEMS } from "@/data/editorial";
@@ -106,7 +106,7 @@ export function LookbookReelDialog() {
           />
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-obsidian/90 via-obsidian/35 to-transparent p-4">
             <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-gold-light/40 bg-obsidian/80 px-2.5 py-1 text-[11px] font-medium text-gold-light">
-              <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+              <Images className="h-3 w-3" aria-hidden="true" />
               {currentLook.lookNumber} · {currentLook.season}
             </span>
           </div>

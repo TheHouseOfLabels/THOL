@@ -14,7 +14,11 @@ import {
 } from "lucide-react";
 import { useAdmin } from "@/context/AdminContext";
 import { useStaffAuth } from "@/context/StaffAuthContext";
-import { getStoredStaffToken, setStoredStaffToken } from "@/lib/catalog-api";
+import {
+  getStoredStaffToken,
+  setStoredRefreshToken,
+  setStoredStaffToken,
+} from "@/lib/catalog-api";
 
 interface SupabaseFactor {
   id: string;
@@ -298,6 +302,7 @@ export function MfaSecurityDialog({
       );
       const verifyJson = (await verifyRes.json().catch(() => null)) as {
         access_token?: string;
+        refresh_token?: string;
       } | null;
       if (!verifyRes.ok || !verifyJson?.access_token) {
         throw new Error(
@@ -309,6 +314,9 @@ export function MfaSecurityDialog({
       }
 
       setStoredStaffToken(verifyJson.access_token);
+      if (verifyJson.refresh_token) {
+        setStoredRefreshToken(verifyJson.refresh_token);
+      }
       setCode("");
       setEnrolled(null);
       await refreshSession();

@@ -11,6 +11,7 @@ import {
   type SupportConversationPublicDto,
 } from "@thol/contracts";
 import {
+  AlertCircle,
   Bell,
   Download,
   ExternalLink,
@@ -26,6 +27,7 @@ import {
   RotateCcw,
   Send,
   ShieldAlert,
+  ShieldCheck,
   Trash2,
   User,
   X,
@@ -33,6 +35,7 @@ import {
 import { useStore } from "@/context/StoreContext";
 import { useMarket } from "@/context/MarketContext";
 import { currencyToLocale, formatMoney } from "@/lib/format";
+import { launchGatewayPaymentSession } from "@/lib/payment-launcher";
 import { resolveStoreMediaUrl } from "@/lib/store-catalog-api";
 import {
   changeCustomerPasswordApi,
@@ -49,6 +52,16 @@ import {
 } from "@/lib/store-commerce-api";
 import { CatalogImage } from "@/components/ui/CatalogImage";
 import type { OrderRecord, SavedAddress, SizeOption } from "@/types/store";
+
+function isSafeHttpsTrackingUrl(url?: string | null): url is string {
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && Boolean(u.hostname);
+  } catch {
+    return false;
+  }
+}
 
 type TabId =
   | "overview"
@@ -106,7 +119,7 @@ export default function AccountPage() {
     refreshCartAndWishlist,
     pushToast,
   } = useStore();
-  const { activeMarket, activeMarkets } = useMarket();
+  const { activeMarket, activeMarkets, buildMarketPath } = useMarket();
 
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [showAddAddr, setShowAddAddr] = useState(false);
@@ -116,6 +129,20 @@ export default function AccountPage() {
   const [supportThreads, setSupportThreads] = useState<
     SupportConversationPublicDto[]
   >([]);
+  const [moduleErrors, setModuleErrors] = useState<{
+    returns?: string;
+    support?: string;
+  }>({});
+  const [retryingOrderRef, setRetryingOrderRef] = useState<string | null>(null);
+  const [paymentFeedbackByOrder, setPaymentFeedbackByOrder] = useState<
+    Record<string, string>
+  >({});
+  const [pendingSandboxRetry, setPendingSandboxRetry] = useState<{
+    orderNumber: string;
+    paymentTransactionRef: string;
+    gatewayOrderId: string;
+    instructions: string;
+  } | null>(null);
   const [returnTargetOrder, setReturnTargetOrder] =
     useState<OrderRecord | null>(null);
   const [returnItemId, setReturnItemId] = useState("");
@@ -145,12 +172,28 @@ export default function AccountPage() {
 
   const loadAccountModules = useCallback(async () => {
     if (!customerToken) return;
-    const [retRes, supRes] = await Promise.all([
-      fetchStoreReturnsApi(customerToken).catch(() => null),
-      fetchStoreSupportConversationsApi(customerToken).catch(() => null),
+    const [retRes, supRes] = await Promise.allSettled([
+      fetchStoreReturnsApi(customerToken),
+      fetchStoreSupportConversationsApi(customerToken),
     ]);
-    if (retRes) setReturnsList(retRes.items);
-    if (supRes) setSupportThreads(supRes.items);
+    const nextErrors: { returns?: string; support?: string } = {};
+    if (retRes.status === "fulfilled") {
+      setReturnsList(retRes.value.items);
+    } else {
+      nextErrors.returns =
+        retRes.reason instanceof Error
+          ? retRes.reason.message
+          : "Unable to load return requests right now.";
+    }
+    if (supRes.status === "fulfilled") {
+      setSupportThreads(supRes.value.items);
+    } else {
+      nextErrors.support =
+        supRes.reason instanceof Error
+          ? supRes.reason.message
+          : "Unable to load concierge conversations right now.";
+    }
+    setModuleErrors(nextErrors);
   }, [customerToken]);
 
   useEffect(() => {
@@ -347,7 +390,7 @@ export default function AccountPage() {
         res.message || "Your deletion request has been recorded and you have been signed out.",
         "success",
       );
-      router.push("/");
+      router.push(buildMarketPath("/"));
     } catch (err) {
       setDeleteError(
         err instanceof Error
@@ -402,7 +445,6 @@ export default function AccountPage() {
     e.preventDefault();
     const ok = await updateProfile({
       name: editName,
-      email: editEmail,
       phone: editPhone,
       preferredSize: editSize,
     });
@@ -488,31 +530,100 @@ export default function AccountPage() {
   };
 
   const handleRetryOnlinePayment = async (orderRef: string) => {
+    setRetryingOrderRef(orderRef);
+    setPaymentFeedbackByOrder((prev) => {
+      const next = { ...prev };
+      delete next[orderRef];
+      return next;
+    });
     try {
       const res = await retryOrderPaymentApi(orderRef, {}, customerToken);
-      if (res.gatewaySession.mode === "sandbox") {
-        const cap = await simulateSandboxPaymentApi(
-          {
-            orderNumber: res.order.orderNumber,
-            paymentTransactionRef: res.paymentTransactionRef,
-            outcome: "capture",
-          },
-          customerToken,
-        );
-        pushToast("Payment Completed", cap.message, "success");
-      } else {
-        pushToast(
-          "Payment Retry Initiated",
-          `Session ${res.gatewaySession.gatewayOrderId} prepared.`,
-          "success",
-        );
+      if (res.gatewaySession.provider === "sandbox") {
+        setPendingSandboxRetry({
+          orderNumber: res.order.orderNumber,
+          paymentTransactionRef: res.paymentTransactionRef,
+          gatewayOrderId: res.gatewaySession.gatewayOrderId,
+          instructions: res.gatewaySession.instructions,
+        });
+        setRetryingOrderRef(null);
+        return;
       }
+
+      if (
+        res.gatewaySession.provider === "razorpay" ||
+        res.gatewaySession.provider === "cashfree"
+      ) {
+        await launchGatewayPaymentSession({
+          order: res.order,
+          gatewaySession: res.gatewaySession,
+          paymentTransactionRef: res.paymentTransactionRef,
+          customerToken,
+          onProcessingChange: (processing) => {
+            setRetryingOrderRef(processing ? orderRef : null);
+          },
+          onFeedback: (msg) => {
+            setPaymentFeedbackByOrder((prev) => ({ ...prev, [orderRef]: msg }));
+          },
+          onOrderUpdated: async () => {
+            await refreshCartAndWishlist();
+          },
+          onVerified: async (verification) => {
+            pushToast("Payment Verified", verification.message, "success");
+            await refreshCartAndWishlist();
+          },
+        });
+        return;
+      }
+
+      setPaymentFeedbackByOrder((prev) => ({
+        ...prev,
+        [orderRef]: `Unsupported payment gateway (${res.gatewaySession.provider}). Please contact concierge.`,
+      }));
+      setRetryingOrderRef(null);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Unable to initiate payment retry";
+      setPaymentFeedbackByOrder((prev) => ({ ...prev, [orderRef]: msg }));
+      pushToast("Retry failed", msg);
+      setRetryingOrderRef(null);
+    }
+  };
+
+  const handleConfirmSandboxRetry = async (outcome: "capture" | "fail") => {
+    if (!pendingSandboxRetry) return;
+    const { orderNumber, paymentTransactionRef } = pendingSandboxRetry;
+    setRetryingOrderRef(orderNumber);
+    try {
+      const result = await simulateSandboxPaymentApi(
+        {
+          orderNumber,
+          paymentTransactionRef,
+          outcome,
+        },
+        customerToken,
+      );
+      setPendingSandboxRetry(null);
+      setPaymentFeedbackByOrder((prev) => ({
+        ...prev,
+        [orderNumber]: result.message,
+      }));
+      pushToast(
+        outcome === "capture"
+          ? "Sandbox Payment Completed"
+          : "Sandbox Payment Declined",
+        result.message,
+        outcome === "capture" ? "success" : "default",
+      );
       await refreshCartAndWishlist();
     } catch (err) {
-      pushToast(
-        "Retry failed",
-        err instanceof Error ? err.message : undefined,
-      );
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Sandbox payment verification failed";
+      setPaymentFeedbackByOrder((prev) => ({ ...prev, [orderNumber]: msg }));
+      pushToast("Verification failed", msg);
+    } finally {
+      setRetryingOrderRef(null);
     }
   };
 
@@ -648,8 +759,31 @@ export default function AccountPage() {
 
           {activeTab === "orders" && (
             <div className="space-y-4">
-              {orders.map((order) => (
-                <div key={order.id} className="rounded-2xl border border-hairline bg-surface p-6">
+              {orders.length === 0 ? (
+                <div className="rounded-2xl border border-hairline bg-surface p-10 text-center">
+                  <Package className="mx-auto h-8 w-8 text-gold" />
+                  <h2 className="mt-3 font-display text-2xl text-ink">
+                    No Orders Yet
+                  </h2>
+                  <p className="mt-1 text-sm text-ink-secondary">
+                    Your placed orders, invoices, and tracking links will appear here.
+                  </p>
+                  <Link
+                    href="/collections"
+                    className="mt-5 inline-flex items-center rounded-full bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                  >
+                    Browse Collections
+                  </Link>
+                </div>
+              ) : (
+                orders.map((order) => {
+                  const isExportOrder =
+                    (order.currencyCode || "INR").toUpperCase() !== "INR" ||
+                    (order.marketCode
+                      ? order.marketCode.toUpperCase() !== "IN"
+                      : false);
+                  return (
+                    <div key={order.id} className="rounded-2xl border border-hairline bg-surface p-6">
                   <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-4">
                     <div>
                       <span className="inline-block rounded-full bg-champagne px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-ink">
@@ -710,7 +844,7 @@ export default function AccountPage() {
 
                     {order.shipments?.map(
                       (s) =>
-                        s.trackingUrl?.startsWith("https://") && (
+                        isSafeHttpsTrackingUrl(s.trackingUrl) && (
                           <a
                             key={s.id}
                             href={s.trackingUrl}
@@ -730,17 +864,24 @@ export default function AccountPage() {
                       className="inline-flex items-center gap-1.5 rounded-full border border-hairline px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian"
                     >
                       <FileText className="h-3.5 w-3.5" />
-                      Tax Invoice
+                      {isExportOrder ? "Export Invoice" : "Tax Invoice"}
                     </button>
 
                     {order.canRetryPayment && (
                       <button
                         type="button"
+                        disabled={retryingOrderRef === order.reference}
                         onClick={() => void handleRetryOnlinePayment(order.reference)}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-champagne/40 px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-champagne/40 px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian disabled:opacity-50"
                       >
-                        <RefreshCw className="h-3.5 w-3.5" />
-                        Retry Payment
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${
+                            retryingOrderRef === order.reference ? "animate-spin" : ""
+                          }`}
+                        />
+                        {retryingOrderRef === order.reference
+                          ? "Launching..."
+                          : "Retry Payment"}
                       </button>
                     )}
 
@@ -780,8 +921,58 @@ export default function AccountPage() {
                       </button>
                     )}
                   </div>
+
+                  {pendingSandboxRetry?.orderNumber === order.reference && (
+                    <div className="mt-4 space-y-2.5 rounded-xl border border-gold/40 bg-champagne/40 p-4 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                          <ShieldCheck className="h-4 w-4 text-gold" />
+                          Confirm Sandbox Payment Session
+                        </span>
+                        <span className="font-mono text-[11px] text-ink-secondary">
+                          {pendingSandboxRetry.gatewayOrderId}
+                        </span>
+                      </div>
+                      <p className="text-ink-secondary">
+                        {pendingSandboxRetry.instructions}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={retryingOrderRef === order.reference}
+                          onClick={() => void handleConfirmSandboxRetry("capture")}
+                          className="rounded-full bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-50"
+                        >
+                          Complete Payment (Verify HMAC)
+                        </button>
+                        <button
+                          type="button"
+                          disabled={retryingOrderRef === order.reference}
+                          onClick={() => void handleConfirmSandboxRetry("fail")}
+                          className="rounded-full border border-garnet/40 px-3.5 py-2 text-xs font-semibold text-garnet hover:bg-garnet hover:text-canvas disabled:opacity-50"
+                        >
+                          Simulate Decline
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPendingSandboxRetry(null)}
+                          className="rounded-full border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-ink"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {paymentFeedbackByOrder[order.reference] && (
+                    <p className="mt-3 rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-xs text-ink">
+                      {paymentFeedbackByOrder[order.reference]}
+                    </p>
+                  )}
                 </div>
-              ))}
+                  );
+                })
+              )}
             </div>
           )}
 
@@ -795,6 +986,24 @@ export default function AccountPage() {
                   View active return/exchange stages, atelier inspection progress, and manual reverse courier links.
                 </p>
               </div>
+              {moduleErrors.returns && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-garnet/30 bg-garnet/10 px-4 py-3 text-xs text-garnet"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    {moduleErrors.returns}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void loadAccountModules()}
+                    className="rounded-full border border-garnet/40 bg-surface px-3 py-1 font-semibold text-garnet"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
               {returnsList.length === 0 ? (
                 <p className="rounded-2xl border border-hairline bg-surface p-8 text-center text-sm text-ink-secondary">
                   No return or exchange requests yet. Eligible delivered orders appear with a Request Return button in My Orders.
@@ -828,7 +1037,7 @@ export default function AccountPage() {
                           Reverse Courier: <strong>{ret.reverseCourierName}</strong> · AWB{" "}
                           <span className="font-mono break-all">{ret.reverseTrackingNumber}</span>
                         </span>
-                        {ret.reverseTrackingUrl?.startsWith("https://") && (
+                        {isSafeHttpsTrackingUrl(ret.reverseTrackingUrl) && (
                           <a
                             href={ret.reverseTrackingUrl}
                             target="_blank"
@@ -916,8 +1125,38 @@ export default function AccountPage() {
                 </button>
               </form>
 
+              {moduleErrors.support && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-garnet/30 bg-garnet/10 px-4 py-3 text-xs text-garnet"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    {moduleErrors.support}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void loadAccountModules()}
+                    className="rounded-full border border-garnet/40 bg-surface px-3 py-1 font-semibold text-garnet"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
               <div className="space-y-4">
-                {supportThreads.map((thread) => (
+                {supportThreads.length === 0 ? (
+                  <div className="rounded-2xl border border-hairline bg-surface p-8 text-center text-sm text-ink-secondary">
+                    <MessageSquare className="mx-auto h-7 w-7 text-gold" />
+                    <p className="mt-2 font-medium text-ink">
+                      No concierge conversations yet
+                    </p>
+                    <p className="mt-1 text-xs text-ink-secondary">
+                      Open a thread above for sizing, alteration, or order assistance.
+                    </p>
+                  </div>
+                ) : (
+                  supportThreads.map((thread) => (
                   <div
                     key={thread.id}
                     className="rounded-2xl border border-hairline bg-surface p-5 space-y-3 text-xs"
@@ -1004,7 +1243,8 @@ export default function AccountPage() {
                       </button>
                     </div>
                   </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -1016,8 +1256,24 @@ export default function AccountPage() {
                 <button
                   type="button"
                   onClick={() => {
+                    if (showAddAddr && !editingAddrId) {
+                      setShowAddAddr(false);
+                      return;
+                    }
                     setEditingAddrId(null);
-                    setShowAddAddr((s) => !s);
+                    setAddrError(null);
+                    addrDefaultsTouchedRef.current.clear();
+                    setNewLabel("Home");
+                    setNewRecipient(profile.name);
+                    setNewPhone(profile.phone);
+                    setNewLine1("");
+                    setNewLine2("");
+                    setNewLandmark("");
+                    setNewCity("");
+                    setNewState("");
+                    setNewPin("");
+                    setNewCountryCode(activeMarket.countryCode || "IN");
+                    setShowAddAddr(true);
                   }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas"
                 >
@@ -1182,8 +1438,19 @@ export default function AccountPage() {
                 </form>
               )}
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                {addresses.map((addr) => (
+              {addresses.length === 0 && !showAddAddr ? (
+                <div className="rounded-2xl border border-hairline bg-surface p-10 text-center">
+                  <MapPin className="mx-auto h-8 w-8 text-gold" />
+                  <h3 className="mt-3 font-display text-2xl text-ink">
+                    No Saved Addresses
+                  </h3>
+                  <p className="mt-1 text-sm text-ink-secondary">
+                    Save a delivery address for faster checkout and accurate shipping quotes.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {addresses.map((addr) => (
                   <div key={addr.id} className="flex flex-col justify-between rounded-2xl border border-hairline bg-surface p-5">
                     <div>
                       <div className="flex items-center justify-between">
@@ -1231,8 +1498,9 @@ export default function AccountPage() {
                       </button>
                     </div>
                   </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -1322,12 +1590,13 @@ export default function AccountPage() {
                     id="prof-email"
                     type="email"
                     value={editEmail}
-                    onChange={(e) => {
-                      profileTouchedRef.current.add("email");
-                      setEditEmail(e.target.value);
-                    }}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
+                    readOnly
+                    disabled
+                    className="mt-1 min-h-[44px] w-full cursor-not-allowed rounded-xl border border-hairline bg-champagne/50 px-3.5 text-base text-ink-secondary sm:text-sm"
                   />
+                  <p className="mt-1 text-[11px] text-ink-muted">
+                    Email address cannot be changed online. Contact support to update.
+                  </p>
                 </div>
                 <div>
                   <label htmlFor="prof-phone" className="block text-xs font-semibold">Mobile</label>
@@ -1862,6 +2131,51 @@ export default function AccountPage() {
               </div>
               <div className="mt-3 space-y-1">
                 <div className="flex justify-between text-ink-secondary">
+                  <span>Subtotal</span>
+                  <span className="tabular-nums">
+                    {formatMoney(
+                      minorToMajor(
+                        invoiceModal.subtotalPaise,
+                        invoiceModal.currencyMinorUnit ?? undefined,
+                      ),
+                      invoiceModal.currencyCode,
+                      invoiceModal.currencyMinorUnit,
+                      invLocale,
+                    )}
+                  </span>
+                </div>
+                {invoiceModal.discountPaise > 0 && (
+                  <div className="flex justify-between text-emerald">
+                    <span>Discount</span>
+                    <span className="tabular-nums">
+                      −
+                      {formatMoney(
+                        minorToMajor(
+                          invoiceModal.discountPaise,
+                          invoiceModal.currencyMinorUnit ?? undefined,
+                        ),
+                        invoiceModal.currencyCode,
+                        invoiceModal.currencyMinorUnit,
+                        invLocale,
+                      )}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between text-ink-secondary">
+                  <span>Shipping</span>
+                  <span className="tabular-nums">
+                    {formatMoney(
+                      minorToMajor(
+                        invoiceModal.shippingPaise,
+                        invoiceModal.currencyMinorUnit ?? undefined,
+                      ),
+                      invoiceModal.currencyCode,
+                      invoiceModal.currencyMinorUnit,
+                      invLocale,
+                    )}
+                  </span>
+                </div>
+                <div className="flex justify-between text-ink-secondary">
                   <span>
                     {isExportInvoice
                       ? "Export Tax / Duties"
@@ -1879,6 +2193,22 @@ export default function AccountPage() {
                     )}
                   </span>
                 </div>
+                {invoiceModal.codFeePaise > 0 && (
+                  <div className="flex justify-between text-ink-secondary">
+                    <span>COD Handling</span>
+                    <span className="tabular-nums">
+                      {formatMoney(
+                        minorToMajor(
+                          invoiceModal.codFeePaise,
+                          invoiceModal.currencyMinorUnit ?? undefined,
+                        ),
+                        invoiceModal.currencyCode,
+                        invoiceModal.currencyMinorUnit,
+                        invLocale,
+                      )}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between pt-2 text-sm font-bold text-ink">
                   <span>Total Payable</span>
                   <span className="tabular-nums">

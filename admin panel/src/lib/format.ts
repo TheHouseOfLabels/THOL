@@ -142,6 +142,42 @@ export function makeClientIdemKey(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/**
+ * Validates a YYYY-MM-DD calendar date string (rejects invalid dates like 2026-02-31).
+ */
+export function safeYyyyMmDd(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== month - 1 ||
+    dt.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return trimmed;
+}
+
+/**
+ * Converts a non-empty date/datetime input string to an ISO-8601 UTC timestamp, or null if invalid.
+ */
+export function safeIsoTimestamp(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const ms = Date.parse(trimmed);
+  if (!Number.isFinite(ms)) return null;
+  const dt = new Date(ms);
+  return Number.isNaN(dt.getTime()) ? null : dt.toISOString();
+}
+
 export function exportCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
   const escape = (v: string | number) => {
     const raw = String(v ?? "");

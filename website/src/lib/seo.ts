@@ -53,3 +53,22 @@ export function buildMarketSeoAlternates(
   return { canonical, languages };
 }
 
+export function resolveOpenGraphLocale(
+  activeMarkets: MarketPublicDto[],
+  activeLocalePrefix?: string | null,
+): string {
+  if (activeLocalePrefix) {
+    const slug = activeLocalePrefix.replace(/^\//, "").toLowerCase();
+    const matched = activeMarkets.find((m) => marketLocaleSlug(m) === slug);
+    if (matched?.locale) {
+      return matched.locale.replace("-", "_");
+    }
+    if (/^[a-z]{2}-[a-z]{2}$/.test(slug)) {
+      const [lang, region] = slug.split("-");
+      return `${lang}_${region!.toUpperCase()}`;
+    }
+  }
+  const def = activeMarkets.find((m) => m.isDefault);
+  return (def?.locale || "en-IN").replace("-", "_");
+}
+

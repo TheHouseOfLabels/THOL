@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { cookies, headers } from "next/headers";
-import { isSafeCtaUrl } from "@thol/contracts";
+import { isSafeCtaUrl, isSafeRelativePath } from "@thol/contracts";
 import { CategoryStoryStrip } from "@/components/navigation/CategoryStoryStrip";
 import { RoyalHero } from "@/components/home/RoyalHero";
 import { NewArrivalsSection } from "@/components/home/NewArrivalsSection";
@@ -8,7 +9,11 @@ import { ShopByCategory } from "@/components/home/ShopByCategory";
 import { FestiveWeddingEdit } from "@/components/home/FestiveWeddingEdit";
 import { StyleStoriesAndSocial } from "@/components/home/StyleStoriesAndSocial";
 import { ShowroomCampaign } from "@/components/home/ShowroomCampaign";
-import { buildMarketSeoAlternates } from "@/lib/seo";
+import {
+  absoluteUrl,
+  buildMarketSeoAlternates,
+  resolveOpenGraphLocale,
+} from "@/lib/seo";
 import {
   fetchStoreCategories,
   fetchStoreProducts,
@@ -19,15 +24,23 @@ import type { CategoryInfo, Product } from "@/types/store";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ previewToken?: string }>;
+}): Promise<Metadata> {
+  const { previewToken } = await searchParams;
   const headerStore = await headers();
   const activeMarkets = await fetchActiveStoreMarkets().catch(() => []);
+  const localePrefix = headerStore.get("x-thol-locale-prefix");
+  const alternates = buildMarketSeoAlternates("/", activeMarkets, localePrefix);
   return {
-    alternates: buildMarketSeoAlternates(
-      "/",
-      activeMarkets,
-      headerStore.get("x-thol-locale-prefix"),
-    ),
+    alternates,
+    openGraph: {
+      url: absoluteUrl(alternates.canonical),
+      locale: resolveOpenGraphLocale(activeMarkets, localePrefix),
+    },
+    ...(previewToken ? { robots: { index: false, follow: false } } : {}),
   };
 }
 
@@ -111,17 +124,26 @@ export default async function HomePage({
           {promoBanner.ctaLabel && safeBannerCtaUrl && (
             <>
               {" · "}
-              <a
-                href={safeBannerCtaUrl}
-                rel={
-                  safeBannerCtaUrl.startsWith("https://")
-                    ? "noopener noreferrer"
-                    : undefined
-                }
-                className="font-semibold text-gold underline underline-offset-2 hover:text-ink"
-              >
-                {promoBanner.ctaLabel}
-              </a>
+              {isSafeRelativePath(safeBannerCtaUrl) ? (
+                <Link
+                  href={safeBannerCtaUrl}
+                  className="font-semibold text-gold underline underline-offset-2 hover:text-ink"
+                >
+                  {promoBanner.ctaLabel}
+                </Link>
+              ) : (
+                <a
+                  href={safeBannerCtaUrl}
+                  rel={
+                    safeBannerCtaUrl.startsWith("https://")
+                      ? "noopener noreferrer"
+                      : undefined
+                  }
+                  className="font-semibold text-gold underline underline-offset-2 hover:text-ink"
+                >
+                  {promoBanner.ctaLabel}
+                </a>
+              )}
             </>
           )}
         </div>

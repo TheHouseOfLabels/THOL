@@ -1,4 +1,9 @@
-import { Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { majorToMinor, minorToMajor } from "@thol/contracts";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -143,6 +148,14 @@ export class CashfreeGatewayAdapter implements PaymentGatewayAdapter {
   verifyClientSignature(params: VerifyClientPaymentParams): boolean {
     const { clientSecret } = this.getConfig();
     if (!clientSecret) return false;
+    if (
+      !params.gatewayOrderId ||
+      !params.gatewayPaymentId ||
+      params.gatewayOrderId.includes("|") ||
+      params.gatewayPaymentId.includes("|")
+    ) {
+      return false;
+    }
     const expected = createHmac("sha256", clientSecret)
       .update(`${params.gatewayOrderId}|${params.gatewayPaymentId}`)
       .digest("base64");
@@ -168,37 +181,35 @@ export class CashfreeGatewayAdapter implements PaymentGatewayAdapter {
       });
     }
 
-    const match =
-      list.find((p) => String(p.cf_payment_id ?? "") === params.gatewayPaymentId) ??
-      list[0];
+    const match = list.find(
+      (p) => String(p.cf_payment_id ?? "") === params.gatewayPaymentId,
+    );
     if (!match) {
-      return {
-        status: "pending",
-        amountPaise: params.expectedAmountPaise,
-        currencyCode: params.expectedCurrency,
-        gatewayOrderId: params.gatewayOrderId,
-        gatewayPaymentId: params.gatewayPaymentId,
-        maskedInstrument: null,
-        rawResponse: {},
-      };
+      throw new BadRequestException({
+        code: "PAYMENT_ATTEMPT_NOT_FOUND",
+        message:
+          "No matching Cashfree payment record found for the provided gatewayPaymentId",
+      });
     }
 
     const rawStatus = String(match.payment_status ?? "").toUpperCase();
     const status =
       rawStatus === "SUCCESS"
         ? "captured"
-        : rawStatus === "FAILED" || rawStatus === "USER_DROPPED"
+        : rawStatus === "FAILED" ||
+            rawStatus === "USER_DROPPED" ||
+            rawStatus === "VOID"
           ? "failed"
           : "pending";
-    const amtMajor = Number(match.payment_amount ?? 0);
+    const amtMajor = Number(match.payment_amount);
     const minorUnit = params.currencyMinorUnit ?? 2;
 
     return {
       status,
-      amountPaise: majorToMinor(amtMajor, minorUnit),
-      currencyCode: String(
-        match.payment_currency ?? params.expectedCurrency,
-      ).toUpperCase(),
+      amountPaise: Number.isFinite(amtMajor)
+        ? majorToMinor(amtMajor, minorUnit)
+        : -1,
+      currencyCode: String(match.payment_currency ?? "").toUpperCase(),
       gatewayOrderId: params.gatewayOrderId,
       gatewayPaymentId: String(match.cf_payment_id ?? params.gatewayPaymentId),
       maskedInstrument:

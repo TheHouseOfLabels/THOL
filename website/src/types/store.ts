@@ -74,6 +74,9 @@ export interface Product {
   blouseNote?: string;
   stylingTip?: string;
   careInstructions: string;
+  isCustomTailoringEnabled?: boolean;
+  customTailoringSurchargePaise?: number;
+  customTailoringLeadDays?: number | null;
   sizes: SizeOption[];
   variants?: ProductVariantAvailabilityItem[];
   availabilityStatus?: PublicAvailabilityStatus;

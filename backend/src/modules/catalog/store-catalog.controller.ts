@@ -48,7 +48,12 @@ export class StoreCatalogController {
     query: ProductListQueryInput,
   ) {
     const countryKey = query.country?.toUpperCase() || "IN";
-    const cacheKey = `catalog:list:${countryKey}:${JSON.stringify(query)}`;
+    const sortedQuery = Object.fromEntries(
+      Object.keys(query)
+        .sort()
+        .map((key) => [key, (query as Record<string, unknown>)[key]]),
+    );
+    const cacheKey = `catalog:list:${countryKey}:${JSON.stringify(sortedQuery)}`;
     const { items, meta } = await this.cache.getOrSetJson(cacheKey, 15, () =>
       this.productsService.listStoreProducts(query),
     );

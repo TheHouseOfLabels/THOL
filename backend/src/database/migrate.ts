@@ -9,6 +9,17 @@ export interface MigrationResult {
   skipped: string[];
 }
 
+export function stripPgSslParams(databaseUrl: string): string {
+  try {
+    const parsed = new URL(databaseUrl);
+    parsed.searchParams.delete("sslmode");
+    parsed.searchParams.delete("uselibpqcompat");
+    return parsed.toString();
+  } catch {
+    return databaseUrl;
+  }
+}
+
 export function resolvePgSslConfig(
   databaseUrl: string,
 ): { rejectUnauthorized: boolean; ca?: string } | undefined {
@@ -39,7 +50,7 @@ export async function runSqlMigrations(
   migrationsDir = path.resolve(__dirname, "../../migrations"),
 ): Promise<MigrationResult> {
   const pool = new Pool({
-    connectionString: databaseUrl,
+    connectionString: stripPgSslParams(databaseUrl),
     ssl: resolvePgSslConfig(databaseUrl),
   });
 

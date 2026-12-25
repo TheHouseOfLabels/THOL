@@ -625,11 +625,10 @@ export class RefundsService {
   }
 
   /**
-   * Automatic recovery refund invoked inside the payment-capture transaction when a
-   * late successful payment arrives after stock reservation expiry and stock is no longer available.
-   * Outbound gateway HTTP calls are bounded by AbortSignal.timeout(10_000) in each adapter.
+   * Phase 1 of automatic recovery refund: creates (or reuses idempotently) an "initiated"
+   * refund row inside the caller's short DB transaction without performing any external HTTP calls.
    */
-  async initiateAutoRecoveryRefundTx(
+  async prepareAutoRecoveryRefundTx(
     tx: DrizzleDb,
     params: {
       order: typeof orders.$inferSelect;
@@ -637,16 +636,24 @@ export class RefundsService {
       failureReason: string;
       isDuplicateCapture?: boolean;
     },
-  ): Promise<{ refund: typeof refunds.$inferSelect; emailId: string | null }> {
+  ): Promise<{
+    refund: typeof refunds.$inferSelect;
+    alreadyPrepared: boolean;
+    provider: typeof paymentTransactions.$inferSelect["provider"];
+    gatewayPaymentId: string;
+    gatewayOrderId: string | undefined;
+    orderCurrency: string;
+    orderMinorUnit: number;
+    orderLocale: string;
+    isDuplicateCapture: boolean;
+    reasonText: string;
+  }> {
     const idemKey = `auto-recovery:${params.txn.id}`;
     const existing = await tx
       .select()
       .from(refunds)
       .where(eq(refunds.idempotencyKey, idemKey))
       .limit(1);
-    if (existing.length > 0) {
-      return { refund: existing[0]!, emailId: null };
-    }
 
     const orderCurrency = params.order.currencyCode.trim().toUpperCase();
     const orderMinorUnit = params.order.currencyMinorUnit ?? 2;
@@ -655,35 +662,35 @@ export class RefundsService {
       params.order.marketCode,
       orderCurrency,
     );
-
     const isDup = Boolean(params.isDuplicateCapture);
     const reasonPrefix = isDup
       ? "Duplicate capture recovery"
       : "Late payment recovery";
+    const reasonText = `${reasonPrefix}: ${params.failureReason}`;
+
+    if (existing.length > 0) {
+      const row = existing[0]!;
+      return {
+        refund: row,
+        alreadyPrepared: row.status !== "initiated",
+        provider: params.txn.provider,
+        gatewayPaymentId:
+          params.txn.gatewayPaymentId ??
+          params.txn.gatewayOrderId ??
+          params.txn.transactionRef,
+        gatewayOrderId: params.txn.gatewayOrderId ?? undefined,
+        orderCurrency,
+        orderMinorUnit,
+        orderLocale,
+        isDuplicateCapture: isDup,
+        reasonText: row.reason,
+      };
+    }
+
     const initiatedByLabel = isDup
       ? "system:duplicate-capture-recovery"
       : "system:late-capture-recovery";
-
     const refundRef = `AUTO-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 4).toUpperCase()}`;
-    const adapter = this.gatewayRegistry.getAdapter(params.txn.provider);
-    const gatewayResult = await adapter.initiateRefund({
-      gatewayPaymentId:
-        params.txn.gatewayPaymentId ?? params.txn.gatewayOrderId ?? params.txn.transactionRef,
-      gatewayOrderId: params.txn.gatewayOrderId ?? undefined,
-      amountPaise: params.txn.amountPaise,
-      currencyCode: orderCurrency,
-      currencyMinorUnit: orderMinorUnit,
-      refundRef,
-      reason: `Automated ${reasonPrefix.toLowerCase()} refund: ${params.failureReason}`,
-    });
-
-    const status =
-      gatewayResult.status === "failed"
-        ? "failed"
-        : gatewayResult.status === "succeeded"
-          ? "succeeded"
-          : "processing";
-    const now = new Date();
 
     const [created] = await tx
       .insert(refunds)
@@ -695,61 +702,190 @@ export class RefundsService {
         currencyCode: orderCurrency,
         currencyMinorUnit: orderMinorUnit,
         refundType: "full",
-        reason: `${reasonPrefix}: ${params.failureReason}`,
+        reason: reasonText,
         provider: params.txn.provider,
-        gatewayRefundId: gatewayResult.gatewayRefundId || null,
-        status,
+        gatewayRefundId: null,
+        status: "initiated",
         idempotencyKey: idemKey,
         initiatedByStaffId: null,
         initiatedByLabel,
         isAutoRecovery: true,
-        failureReason: gatewayResult.failureReason ?? null,
-        processedAt: status === "succeeded" ? now : null,
+        failureReason: null,
+        processedAt: null,
       })
       .returning();
 
-    await this.auditService.record(
-      {
-        action: isDup
-          ? "payment.duplicate_capture_auto_refund"
-          : "payment.auto_recovery_refund",
-        entityType: "refund",
-        entityId: created!.id,
-        summary: isDup
-          ? `Auto-refund ${refundRef} triggered on ${params.order.orderNumber} (duplicate capture detected)`
-          : `Auto-refund ${refundRef} triggered on ${params.order.orderNumber} (stock exhausted before late capture)`,
-        changesJson: {
-          orderNumber: params.order.orderNumber,
-          amountPaise: params.txn.amountPaise,
-          currencyCode: orderCurrency,
-          reason: params.failureReason,
+    return {
+      refund: created!,
+      alreadyPrepared: false,
+      provider: params.txn.provider,
+      gatewayPaymentId:
+        params.txn.gatewayPaymentId ??
+        params.txn.gatewayOrderId ??
+        params.txn.transactionRef,
+      gatewayOrderId: params.txn.gatewayOrderId ?? undefined,
+      orderCurrency,
+      orderMinorUnit,
+      orderLocale,
+      isDuplicateCapture: isDup,
+      reasonText,
+    };
+  }
+
+  /**
+   * Phases 2 & 3 of automatic recovery refund: performs the gateway HTTP call with NO DB locks held,
+   * then persists the final refund/order status, audit record, and notification outbox row.
+   */
+  async executeAndFinalizeAutoRecoveryRefund(
+    prepared: Awaited<ReturnType<RefundsService["prepareAutoRecoveryRefundTx"]>>,
+  ): Promise<{ refund: typeof refunds.$inferSelect; emailId: string | null }> {
+    if (prepared.alreadyPrepared) {
+      return { refund: prepared.refund, emailId: null };
+    }
+
+    let status: "succeeded" | "processing" | "failed";
+    let gatewayRefundId: string | null = null;
+    let failureReason: string | null = null;
+
+    try {
+      const adapter = this.gatewayRegistry.getAdapter(prepared.provider);
+      const gatewayResult = await adapter.initiateRefund({
+        gatewayPaymentId: prepared.gatewayPaymentId,
+        gatewayOrderId: prepared.gatewayOrderId,
+        amountPaise: prepared.refund.amountPaise,
+        currencyCode: prepared.orderCurrency,
+        currencyMinorUnit: prepared.orderMinorUnit,
+        refundRef: prepared.refund.refundRef,
+        reason: `Automated ${prepared.isDuplicateCapture ? "duplicate capture recovery" : "late payment recovery"} refund: ${prepared.reasonText}`,
+      });
+
+      status =
+        gatewayResult.status === "failed"
+          ? "failed"
+          : gatewayResult.status === "succeeded"
+            ? "succeeded"
+            : "processing";
+      gatewayRefundId = gatewayResult.gatewayRefundId || null;
+      failureReason = gatewayResult.failureReason ?? null;
+    } catch {
+      status = "processing";
+      failureReason =
+        "Gateway auto-recovery refund timed out or errored; reconcile via gateway dashboard";
+    }
+
+    return this.dbService.withTransaction(async (tx) => {
+      const [refundRow] = await tx
+        .select()
+        .from(refunds)
+        .where(eq(refunds.id, prepared.refund.id))
+        .for("update")
+        .limit(1);
+
+      if (!refundRow || refundRow.status !== "initiated") {
+        return { refund: refundRow ?? prepared.refund, emailId: null };
+      }
+
+      const [order] = await tx
+        .select()
+        .from(orders)
+        .where(eq(orders.id, refundRow.orderId))
+        .for("update")
+        .limit(1);
+
+      const now = new Date();
+      const [updatedRefund] = await tx
+        .update(refunds)
+        .set({
+          gatewayRefundId,
           status,
+          failureReason,
+          processedAt: status === "succeeded" ? now : null,
+          updatedAt: now,
+        })
+        .where(eq(refunds.id, refundRow.id))
+        .returning();
+
+      if (order && !prepared.isDuplicateCapture) {
+        const nextRefunded =
+          status === "succeeded"
+            ? Math.min(
+                order.totalPayablePaise,
+                order.refundedPaise + refundRow.amountPaise,
+              )
+            : order.refundedPaise;
+        const nextPayStatus: PaymentStatus =
+          status === "succeeded"
+            ? nextRefunded >= order.totalPayablePaise
+              ? "refunded"
+              : "partially_refunded"
+            : order.paymentStatus;
+
+        await tx
+          .update(orders)
+          .set({
+            paymentStatus: nextPayStatus,
+            refundedPaise: nextRefunded,
+            ...(status === "succeeded"
+              ? {
+                  refundPendingAfterCancel: false,
+                  refundPendingReason: null,
+                }
+              : {
+                  refundPendingAfterCancel: true,
+                  refundPendingReason: `Auto-refund ${updatedRefund!.refundRef} pending (${status})${failureReason ? `: ${failureReason}` : ""}`,
+                }),
+            updatedAt: now,
+          })
+          .where(eq(orders.id, order.id));
+
+        await recomputeCustomerStatsTx(tx, order.customerId);
+      }
+
+      await this.auditService.record(
+        {
+          action: prepared.isDuplicateCapture
+            ? "payment.duplicate_capture_auto_refund"
+            : "payment.auto_recovery_refund",
+          entityType: "refund",
+          entityId: updatedRefund!.id,
+          summary: prepared.isDuplicateCapture
+            ? `Auto-refund ${updatedRefund!.refundRef} triggered on ${order?.orderNumber ?? updatedRefund!.orderId} (duplicate capture detected, ${status})`
+            : `Auto-refund ${updatedRefund!.refundRef} triggered on ${order?.orderNumber ?? updatedRefund!.orderId} (late capture recovery, ${status})`,
+          changesJson: {
+            orderNumber: order?.orderNumber ?? null,
+            amountPaise: updatedRefund!.amountPaise,
+            currencyCode: prepared.orderCurrency,
+            reason: prepared.reasonText,
+            status,
+          },
         },
-      },
-      tx,
-    );
+        tx,
+      );
 
-    const emailId = await this.notificationsService.recordEmailEventTx(tx, {
-      idempotencyKey: `refund:${created!.id}:${status}`,
-      templateKey:
-        status === "succeeded" ? "refund_completed" : "refund_initiated",
-      category: "transactional",
-      recipientEmail: params.order.customerEmail,
-      recipientName: params.order.customerName,
-      customerId: params.order.customerId,
-      orderId: params.order.id,
-      variables: {
-        customerName: params.order.customerName,
-        orderNumber: params.order.orderNumber,
-        refundRef,
-        amountPaise: params.txn.amountPaise,
-        currencyCode: orderCurrency,
-        currencyMinorUnit: orderMinorUnit,
-        locale: orderLocale,
-      },
+      const emailId = order
+        ? await this.notificationsService.recordEmailEventTx(tx, {
+            idempotencyKey: `refund:${updatedRefund!.id}:${status}`,
+            templateKey:
+              status === "succeeded" ? "refund_completed" : "refund_initiated",
+            category: "transactional",
+            recipientEmail: order.customerEmail,
+            recipientName: order.customerName,
+            customerId: order.customerId,
+            orderId: order.id,
+            variables: {
+              customerName: order.customerName,
+              orderNumber: order.orderNumber,
+              refundRef: updatedRefund!.refundRef,
+              amountPaise: updatedRefund!.amountPaise,
+              currencyCode: prepared.orderCurrency,
+              currencyMinorUnit: prepared.orderMinorUnit,
+              locale: prepared.orderLocale,
+            },
+          })
+        : null;
+
+      return { refund: updatedRefund!, emailId };
     });
-
-    return { refund: created!, emailId };
   }
 
   async listRefundsForOrder(orderId: string): Promise<RefundDto[]> {

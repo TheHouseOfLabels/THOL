@@ -1,16 +1,49 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useStore } from "@/context/StoreContext";
 import { CheckCircle2, Info, X } from "lucide-react";
 
+type PopoverElement = HTMLDivElement & {
+  showPopover?: () => void;
+  hidePopover?: () => void;
+};
+
 export function ToastViewport() {
   const { toasts, dismissToast, openCart } = useStore();
+  const containerRef = useRef<PopoverElement | null>(null);
+  const latestToastId = toasts[toasts.length - 1]?.id ?? null;
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || !el.isConnected) return;
+    if (toasts.length > 0) {
+      try {
+        if (el.matches?.(":popover-open")) {
+          el.hidePopover?.();
+        }
+        el.showPopover?.();
+      } catch {
+        // Fallback: remains positioned via fixed + z-[90]
+      }
+    } else {
+      try {
+        if (el.matches?.(":popover-open")) {
+          el.hidePopover?.();
+        }
+      } catch {
+        // Ignore unsupported Popover API environments
+      }
+    }
+  }, [toasts.length, latestToastId]);
 
   return (
     <div
+      ref={containerRef}
+      popover="manual"
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed inset-x-4 bottom-[calc(4.85rem+env(safe-area-inset-bottom,0px))] z-[90] flex flex-col gap-2.5 sm:inset-x-auto sm:right-6 sm:w-full sm:max-w-sm lg:bottom-6"
+      className="pointer-events-none fixed inset-x-4 top-auto bottom-[calc(6.75rem+env(safe-area-inset-bottom,0px))] z-[90] m-0 flex max-w-none flex-col gap-2.5 overflow-visible border-0 bg-transparent p-0 text-inherit sm:inset-x-auto sm:left-auto sm:right-6 sm:w-full sm:max-w-sm lg:bottom-6"
     >
       {toasts.map((toast) => (
         <div

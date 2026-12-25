@@ -1,16 +1,44 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
 import { EditorialPageShell } from "@/components/layout/EditorialPageShell";
 import { CRAFT_PILLARS } from "@/data/editorial";
+import {
+  absoluteUrl,
+  buildMarketSeoAlternates,
+  resolveOpenGraphLocale,
+} from "@/lib/seo";
+import { fetchActiveStoreMarkets } from "@/lib/store-markets-api";
 import { BRAND_INFO } from "@/lib/tokens";
 
-export const metadata: Metadata = {
-  title: "About The House",
-  description:
-    "The House Of Labels by Rimple Bhandari — handcrafted women's Indian ethnic couture, raw silk sarees, Chanderi anarkalis, and bridal trousseaus in Amritsar.",
-};
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const headerStore = await headers();
+  const activeMarkets = await fetchActiveStoreMarkets().catch(() => []);
+  const localePrefix = headerStore.get("x-thol-locale-prefix");
+  const alternates = buildMarketSeoAlternates(
+    "/about",
+    activeMarkets,
+    localePrefix,
+  );
+  const title = "About The House";
+  const description =
+    "The House Of Labels by Rimple Bhandari — handcrafted women's Indian ethnic couture, raw silk sarees, Chanderi anarkalis, and bridal trousseaus in Amritsar.";
+  return {
+    title,
+    description,
+    alternates,
+    openGraph: {
+      title,
+      description,
+      url: absoluteUrl(alternates.canonical),
+      locale: resolveOpenGraphLocale(activeMarkets, localePrefix),
+    },
+  };
+}
 
 export default function AboutPage() {
   return (

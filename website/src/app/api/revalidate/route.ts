@@ -36,9 +36,9 @@ export async function POST(request: NextRequest) {
 
   revalidateTag(`cms:${slug}`, "max");
   if (slug === "homepage") {
-    revalidatePath("/");
+    revalidatePath("/", "layout");
   } else {
-    revalidatePath(`/${slug}`);
+    revalidatePath(`/pages/${slug}`);
   }
 
   return NextResponse.json({ revalidated: true, slug });

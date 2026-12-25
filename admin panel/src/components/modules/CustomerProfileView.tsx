@@ -135,7 +135,13 @@ export function CustomerProfileView({ customerId }: { customerId: string }) {
                 {canEdit && (
                   <button
                     type="button"
-                    onClick={() => setEditMode((v) => !v)}
+                    onClick={() => {
+                      if (editMode) {
+                        setEditName(profile.fullName);
+                        setEditStatus(profile.status);
+                      }
+                      setEditMode((v) => !v);
+                    }}
                     className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-obsidian px-3.5 text-xs font-semibold text-white"
                   >
                     {editMode ? "Close Edit" : "Edit Customer"}
@@ -170,13 +176,24 @@ export function CustomerProfileView({ customerId }: { customerId: string }) {
                 disabled={mutating}
                 onClick={async () => {
                   if (mutating) return;
+                  const trimmedName = editName.trim();
+                  if (trimmedName.length < 2) {
+                    pushToast(
+                      "Invalid Customer Name",
+                      "Customer name must be at least 2 characters.",
+                      "danger",
+                    );
+                    return;
+                  }
                   setMutating(true);
                   try {
                     const updated = await updateAdminCustomerApi(profile.id, {
-                      fullName: editName.trim(),
+                      fullName: trimmedName,
                       status: editStatus,
                     });
                     setProfile(updated);
+                    setEditName(updated.fullName);
+                    setEditStatus(updated.status);
                     setEditMode(false);
                     pushToast("Customer updated", undefined, "success");
                   } catch (err) {
@@ -220,10 +237,55 @@ export function CustomerProfileView({ customerId }: { customerId: string }) {
                     })()
               }
             />
-            <KpiCard
-              label="Average Order Value (INR)"
-              value={formatMoney(profile.averageOrderValuePaise, "INR")}
-            />
+            {(() => {
+              const nonCancelled = profile.orders.filter(
+                (o) => o.orderStatus !== "cancelled",
+              );
+              const currencies = Array.from(
+                new Set(
+                  nonCancelled.map((o) => (o.currencyCode || "INR").toUpperCase()),
+                ),
+              );
+              if (currencies.length === 0) {
+                return <KpiCard label="Average Order Value" value="—" />;
+              }
+              if (currencies.length === 1) {
+                const onlyCur = currencies[0]!;
+                if (onlyCur === "INR") {
+                  return (
+                    <KpiCard
+                      label="Average Order Value (INR)"
+                      value={formatMoney(profile.averageOrderValuePaise, "INR")}
+                    />
+                  );
+                }
+                const total = nonCancelled.reduce(
+                  (sum, o) => sum + o.totalPayablePaise,
+                  0,
+                );
+                return (
+                  <KpiCard
+                    label={`Average Order Value (${onlyCur})`}
+                    value={formatMoney(
+                      Math.round(total / nonCancelled.length),
+                      onlyCur,
+                      nonCancelled[0]?.currencyMinorUnit,
+                    )}
+                  />
+                );
+              }
+              if (currencies.includes("INR")) {
+                return (
+                  <KpiCard
+                    label="Avg Order Value (INR orders)"
+                    value={formatMoney(profile.averageOrderValuePaise, "INR")}
+                  />
+                );
+              }
+              return (
+                <KpiCard label="Average Order Value" value="Multi-currency" />
+              );
+            })()}
             <KpiCard
               label="Refunds Issued"
               value={String(profile.refunds.length)}

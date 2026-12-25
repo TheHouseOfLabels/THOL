@@ -1,6 +1,7 @@
 import {
   isSafeMediaUrl,
   isSafeRelativePath,
+  majorToMinor,
   minorToMajor,
   type ApiPaginatedEnvelope,
   type ApiSuccessEnvelope,
@@ -158,6 +159,9 @@ export function mapPublicProductToStoreProduct(dto: ProductPublicDto): Product {
     careInstructions:
       dto.careInstructions ??
       "Dry clean only. Store folded in breathable muslin away from direct moisture.",
+    isCustomTailoringEnabled: dto.isCustomTailoringEnabled,
+    customTailoringSurchargePaise: dto.customTailoringSurchargePaise,
+    customTailoringLeadDays: dto.customTailoringLeadDays,
     sizes,
     variants: mappedVariants,
     availabilityStatus: dto.availabilityStatus ?? "unavailable",
@@ -329,12 +333,43 @@ export async function fetchStoreCollections(): Promise<CollectionDto[]> {
   return json.data;
 }
 
+export function getEffectiveVariantDisplayPrice(
+  product: Product,
+  variant?: {
+    priceOverridePaise: number | null;
+    isCustomTailoring?: boolean;
+  } | null,
+  isInternational?: boolean,
+): number {
+  const minorUnit = product.currencyMinorUnit ?? 2;
+  const intl =
+    isInternational ?? Boolean(product.marketCode && product.marketCode !== "IN");
+  const baseMinor =
+    !intl &&
+    variant?.priceOverridePaise !== null &&
+    variant?.priceOverridePaise !== undefined
+      ? variant.priceOverridePaise
+      : majorToMinor(product.price, minorUnit);
+  // Matches backend cart.service.ts & checkout.service.ts:
+  // non-default markets ignore INR priceOverridePaise; tailoring surcharge is already market-scoped
+  // (0 unless configured for that market) and guarded against stale IN product payloads.
+  const surchargeMinor =
+    variant?.isCustomTailoring &&
+    (!intl || product.marketCode !== "IN") &&
+    product.customTailoringSurchargePaise
+      ? product.customTailoringSurchargePaise
+      : 0;
+  return minorToMajor(baseMinor + surchargeMinor, minorUnit);
+}
+
 export async function fetchStoreCollectionBySlug(
   slug: string,
   countryCode?: string,
+  options?: { page?: number; limit?: number; signal?: AbortSignal },
 ): Promise<{
   collection: CollectionDto;
   products: Product[];
+  meta: { page: number; limit: number; total: number; totalPages: number };
 } | null> {
   const clientCountry =
     countryCode ||
@@ -347,18 +382,29 @@ export async function fetchStoreCollectionBySlug(
           ?.trim()
           .toUpperCase()
       : undefined);
-  const qs =
-    clientCountry && /^[A-Z]{2}$/.test(clientCountry)
-      ? `?country=${encodeURIComponent(clientCountry)}`
-      : "";
+  const params = new URLSearchParams();
+  if (clientCountry && /^[A-Z]{2}$/.test(clientCountry)) {
+    params.set("country", clientCountry);
+  }
+  if (options?.page !== undefined) {
+    params.set("page", String(options.page));
+  }
+  if (options?.limit !== undefined) {
+    params.set("limit", String(options.limit));
+  }
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  const signal = options?.signal
+    ? AbortSignal.any([options.signal, timeoutSignal])
+    : timeoutSignal;
   const res = await fetch(
     `${getPublicApiBaseUrl()}/store/collections/${encodeURIComponent(slug)}${qs}`,
     typeof window === "undefined"
       ? {
           next: { revalidate: 30, tags: ["catalog:collections"] },
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          signal,
         }
-      : { cache: "no-store", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+      : { cache: "no-store", signal },
   );
   if (res.status === 404) return null;
   if (!res.ok) {
@@ -367,10 +413,19 @@ export async function fetchStoreCollectionBySlug(
   const json = (await res.json()) as ApiSuccessEnvelope<{
     collection: CollectionDto;
     products: ProductPublicDto[];
-  }>;
+  }> & {
+    meta?: { page: number; limit: number; total: number; totalPages: number };
+  };
+  const products = json.data.products.map(mapPublicProductToStoreProduct);
   return {
     collection: json.data.collection,
-    products: json.data.products.map(mapPublicProductToStoreProduct),
+    products,
+    meta: json.meta ?? {
+      page: options?.page ?? 1,
+      limit: options?.limit ?? products.length,
+      total: products.length,
+      totalPages: 1,
+    },
   };
 }
 

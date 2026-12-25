@@ -316,8 +316,11 @@ export const productListQuerySchema = z.object({
   categories: z
     .union([z.string(), z.array(z.string())])
     .transform((val) => {
-      const list = Array.isArray(val) ? val : val.split(",");
-      return list.map((s) => s.trim()).filter(Boolean);
+      const list = Array.isArray(val) ? val : [val];
+      return list
+        .flatMap((entry) => entry.split(","))
+        .map((s) => s.trim())
+        .filter(Boolean);
     })
     .pipe(z.array(z.string().max(120)).max(20))
     .optional(),
@@ -331,11 +334,11 @@ export const productListQuerySchema = z.object({
   status: ProductStatusSchema.optional(),
   size: SizeOptionSchema.optional(),
   sizes: z
-    .union([SizeOptionSchema, z.array(SizeOptionSchema), z.string()])
+    .union([z.string(), z.array(z.string())])
     .transform((val) => {
-      if (Array.isArray(val)) return val;
-      return val
-        .split(",")
+      const list = Array.isArray(val) ? val : [val];
+      return list
+        .flatMap((entry) => entry.split(","))
         .map((s) => s.trim())
         .filter(Boolean);
     })
@@ -349,8 +352,11 @@ export const productListQuerySchema = z.object({
   colors: z
     .union([z.string(), z.array(z.string())])
     .transform((val) => {
-      const list = Array.isArray(val) ? val : val.split(",");
-      return list.map((s) => s.trim()).filter(Boolean);
+      const list = Array.isArray(val) ? val : [val];
+      return list
+        .flatMap((entry) => entry.split(","))
+        .map((s) => s.trim())
+        .filter(Boolean);
     })
     .pipe(z.array(z.string().max(80)).max(12))
     .optional(),
@@ -358,8 +364,11 @@ export const productListQuerySchema = z.object({
   fabrics: z
     .union([z.string(), z.array(z.string())])
     .transform((val) => {
-      const list = Array.isArray(val) ? val : val.split(",");
-      return list.map((s) => s.trim()).filter(Boolean);
+      const list = Array.isArray(val) ? val : [val];
+      return list
+        .flatMap((entry) => entry.split(","))
+        .map((s) => s.trim())
+        .filter(Boolean);
     })
     .pipe(z.array(z.string().max(120)).max(12))
     .optional(),

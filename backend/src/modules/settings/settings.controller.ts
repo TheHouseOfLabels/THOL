@@ -65,10 +65,12 @@ export class SettingsController {
   @RequireMfa()
   @ApiOperation({ summary: "Create an HSN/GST tax classification (MFA aal2 required)" })
   createTaxClass(
+    @CurrentActor() actor: AuthenticatedActorDto,
+    @Req() req: RequestWithActor,
     @Body(new ZodValidationPipe(createTaxClassSchema))
     body: CreateTaxClassInput,
   ) {
-    return this.settingsService.createTaxClass(body);
+    return this.settingsService.createTaxClass(actor, body, req.correlationId);
   }
 
   @Patch("tax-classes/:id")

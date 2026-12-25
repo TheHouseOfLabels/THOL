@@ -28,6 +28,8 @@ import {
 import { useAdmin } from "@/context/AdminContext";
 import { useStaffBackendSession } from "@/hooks/useStaffBackendSession";
 import { resolveMediaAssetUrl } from "@/lib/catalog-api";
+import { safeIsoTimestamp } from "@/lib/format";
+import { ADMIN_BRAND } from "@/lib/tokens";
 import {
   createAdminCmsPageApi,
   createAdminCmsPreviewTokenApi,
@@ -45,6 +47,7 @@ import {
   uploadAdminCmsImageApi,
 } from "@/lib/phase45-api";
 import { StaffApiSessionBanner } from "@/components/modules/StaffApiSessionBanner";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { RoleRestrictedNotice } from "@/components/ui/RoleRestrictedNotice";
@@ -116,6 +119,8 @@ export function CmsView() {
 
   const [scheduleAt, setScheduleAt] = useState("");
   const [previewInfo, setPreviewInfo] = useState<string | null>(null);
+  const [pendingDeleteSection, setPendingDeleteSection] =
+    useState<CmsSectionAdminDto | null>(null);
   const [uploadingField, setUploadingField] = useState<
     "desktop" | "mobile" | null
   >(null);
@@ -293,12 +298,13 @@ export function CmsView() {
   };
 
   const handleMoveSection = async (index: number, dir: -1 | 1) => {
-    if (!activePage) return;
+    if (!activePage || saving) return;
     const targetIdx = index + dir;
     if (targetIdx < 0 || targetIdx >= activePage.sections.length) return;
     const ids = activePage.sections.map((s) => s.id);
     const [moved] = ids.splice(index, 1);
     ids.splice(targetIdx, 0, moved!);
+    setSaving(true);
     try {
       await reorderAdminCmsSectionsApi(activePage.id, ids);
       await loadPages();
@@ -309,6 +315,8 @@ export function CmsView() {
         err instanceof Error ? err.message : undefined,
         "danger",
       );
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -364,7 +372,10 @@ export function CmsView() {
     try {
       const res = await createAdminCmsPreviewTokenApi(activePage.id);
       const storefrontBase = (
-        process.env.NEXT_PUBLIC_STOREFRONT_URL || "http://localhost:3000"
+        process.env.NEXT_PUBLIC_STOREFRONT_URL ||
+        (process.env.NODE_ENV === "production"
+          ? ADMIN_BRAND.storefrontUrl
+          : "http://localhost:3000")
       ).replace(/\/+$/, "");
       setPreviewInfo(`${storefrontBase}${res.previewPath}`);
       pushToast("Short-lived preview token generated", undefined, "success");
@@ -681,45 +692,34 @@ export function CmsView() {
                           <button
                             type="button"
                             aria-label="Move up"
+                            disabled={saving || idx === 0}
                             onClick={(e) => {
                               e.stopPropagation();
                               void handleMoveSection(idx, -1);
                             }}
-                            className="rounded border border-hairline bg-surface p-1"
+                            className="rounded border border-hairline bg-surface p-1 disabled:opacity-30"
                           >
                             <ArrowUp className="h-3 w-3" />
                           </button>
                           <button
                             type="button"
                             aria-label="Move down"
+                            disabled={saving || idx === activePage.sections.length - 1}
                             onClick={(e) => {
                               e.stopPropagation();
                               void handleMoveSection(idx, 1);
                             }}
-                            className="rounded border border-hairline bg-surface p-1"
+                            className="rounded border border-hairline bg-surface p-1 disabled:opacity-30"
                           >
                             <ArrowDown className="h-3 w-3" />
                           </button>
                           <button
                             type="button"
                             disabled={saving}
-                            onClick={async (e) => {
+                            aria-label={`Delete section ${sec.title}`}
+                            onClick={(e) => {
                               e.stopPropagation();
-                              if (saving) return;
-                              setSaving(true);
-                              try {
-                                await deleteAdminCmsSectionApi(sec.id);
-                                await loadPages();
-                                pushToast("Section removed", undefined, "default");
-                              } catch (err) {
-                                pushToast(
-                                  "Delete section failed",
-                                  err instanceof Error ? err.message : undefined,
-                                  "danger",
-                                );
-                              } finally {
-                                setSaving(false);
-                              }
+                              setPendingDeleteSection(sec);
                             }}
                             className="ml-auto rounded border border-rose-200 bg-rose-50 p-1 text-garnet disabled:opacity-40"
                           >
@@ -756,6 +756,7 @@ export function CmsView() {
                         )}
                         <input
                           type="checkbox"
+                          disabled={!canEdit}
                           checked={secDraft.isEnabled}
                           onChange={(e) =>
                             setSecDraft({ ...secDraft, isEnabled: e.target.checked })
@@ -769,43 +770,47 @@ export function CmsView() {
                       <label className="space-y-1 sm:col-span-2">
                         <span className="font-medium text-ink">Headline / Title</span>
                         <input
+                          disabled={!canEdit}
                           value={secDraft.title}
                           onChange={(e) =>
                             setSecDraft({ ...secDraft, title: e.target.value })
                           }
-                          className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                          className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
                         />
                       </label>
                       <label className="space-y-1 sm:col-span-2">
                         <span className="font-medium text-ink">Subheading / Copy</span>
                         <textarea
                           rows={3}
+                          disabled={!canEdit}
                           value={secDraft.subtitle}
                           onChange={(e) =>
                             setSecDraft({ ...secDraft, subtitle: e.target.value })
                           }
-                          className="w-full rounded-lg border border-hairline bg-subtle p-2.5"
+                          className="w-full rounded-lg border border-hairline bg-subtle p-2.5 disabled:opacity-60"
                         />
                       </label>
                       <label className="space-y-1">
                         <span className="font-medium text-ink">CTA Label</span>
                         <input
+                          disabled={!canEdit}
                           value={secDraft.ctaLabel}
                           onChange={(e) =>
                             setSecDraft({ ...secDraft, ctaLabel: e.target.value })
                           }
-                          className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                          className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
                         />
                       </label>
                       <label className="space-y-1">
                         <span className="font-medium text-ink">CTA Destination URL</span>
                         <input
+                          disabled={!canEdit}
                           placeholder="/collections/new-arrivals"
                           value={secDraft.ctaUrl}
                           onChange={(e) =>
                             setSecDraft({ ...secDraft, ctaUrl: e.target.value })
                           }
-                          className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                          className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
                         />
                       </label>
                       <div className="space-y-1.5">
@@ -830,6 +835,7 @@ export function CmsView() {
                           )}
                         </div>
                         <input
+                          disabled={!canEdit}
                           placeholder="https://... or /images/..."
                           value={secDraft.desktopImageUrl}
                           onChange={(e) =>
@@ -838,7 +844,7 @@ export function CmsView() {
                               desktopImageUrl: e.target.value,
                             })
                           }
-                          className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                          className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
                         />
                         {secDraft.desktopImageUrl && (
                           <div className="overflow-hidden rounded-lg border border-hairline bg-subtle p-1">
@@ -873,6 +879,7 @@ export function CmsView() {
                           )}
                         </div>
                         <input
+                          disabled={!canEdit}
                           placeholder="Optional mobile crop URL"
                           value={secDraft.mobileImageUrl}
                           onChange={(e) =>
@@ -881,7 +888,7 @@ export function CmsView() {
                               mobileImageUrl: e.target.value,
                             })
                           }
-                          className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                          className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
                         />
                         {secDraft.mobileImageUrl && (
                           <div className="overflow-hidden rounded-lg border border-hairline bg-subtle p-1">
@@ -941,12 +948,19 @@ export function CmsView() {
                             disabled={saving || !scheduleAt}
                             onClick={async () => {
                               if (!scheduleAt || saving) return;
+                              const isoSchedule = safeIsoTimestamp(scheduleAt);
+                              if (!isoSchedule) {
+                                pushToast(
+                                  "Invalid schedule date",
+                                  "Choose a valid future date and time.",
+                                  "danger",
+                                );
+                                return;
+                              }
                               setSaving(true);
                               try {
                                 await scheduleAdminCmsPageApi(activePage.id, {
-                                  scheduledPublishAt: new Date(
-                                    scheduleAt,
-                                  ).toISOString(),
+                                  scheduledPublishAt: isoSchedule,
                                 });
                                 await loadPages();
                                 pushToast(
@@ -996,26 +1010,29 @@ export function CmsView() {
                 <label className="space-y-1">
                   <span className="font-medium">Title</span>
                   <input
+                    disabled={!canEdit}
                     value={pageDraft.title}
                     onChange={(e) =>
                       setPageDraft({ ...pageDraft, title: e.target.value })
                     }
-                    className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                    className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
                   />
                 </label>
                 <label className="space-y-1">
                   <span className="font-medium">SEO Title</span>
                   <input
+                    disabled={!canEdit}
                     value={pageDraft.seoTitle}
                     onChange={(e) =>
                       setPageDraft({ ...pageDraft, seoTitle: e.target.value })
                     }
-                    className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                    className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
                   />
                 </label>
                 <label className="space-y-1 sm:col-span-2">
                   <span className="font-medium">SEO Description</span>
                   <input
+                    disabled={!canEdit}
                     value={pageDraft.seoDescription}
                     onChange={(e) =>
                       setPageDraft({
@@ -1023,18 +1040,19 @@ export function CmsView() {
                         seoDescription: e.target.value,
                       })
                     }
-                    className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                    className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
                   />
                 </label>
                 <label className="space-y-1 sm:col-span-2">
                   <span className="font-medium">Plain-Text / Editorial Body</span>
                   <textarea
                     rows={8}
+                    disabled={!canEdit}
                     value={pageDraft.draftBody}
                     onChange={(e) =>
                       setPageDraft({ ...pageDraft, draftBody: e.target.value })
                     }
-                    className="w-full rounded-lg border border-hairline bg-subtle p-3"
+                    className="w-full rounded-lg border border-hairline bg-subtle p-3 disabled:opacity-60"
                   />
                 </label>
               </div>
@@ -1112,6 +1130,34 @@ export function CmsView() {
           )}
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteSection)}
+        title="Delete CMS Section?"
+        description={`Remove "${pendingDeleteSection?.title ?? ""}" (${pendingDeleteSection?.sectionKey ?? ""}) from this page draft?`}
+        confirmLabel="Delete Section"
+        tone="danger"
+        onConfirm={() => {
+          const target = pendingDeleteSection;
+          setPendingDeleteSection(null);
+          if (!target || saving) return;
+          setSaving(true);
+          void deleteAdminCmsSectionApi(target.id)
+            .then(async () => {
+              await loadPages();
+              pushToast("Section removed", undefined, "default");
+            })
+            .catch((err) => {
+              pushToast(
+                "Delete section failed",
+                err instanceof Error ? err.message : undefined,
+                "danger",
+              );
+            })
+            .finally(() => setSaving(false));
+        }}
+        onCancel={() => setPendingDeleteSection(null)}
+      />
     </div>
   );
 }

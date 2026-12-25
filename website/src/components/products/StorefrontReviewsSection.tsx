@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import type {
   ProductRatingSummaryDto,
   ReviewEligibleItemDto,
 } from "@thol/contracts";
-import { CheckCircle2, ShieldCheck, Star } from "lucide-react";
+import { AlertCircle, CheckCircle2, ShieldCheck, Star } from "lucide-react";
 import { useMarket } from "@/context/MarketContext";
+import { useStore } from "@/context/StoreContext";
 import {
   fetchMyReviewEligibleItemsApi,
   fetchStoreProductReviewsApi,
@@ -22,7 +24,8 @@ export function StorefrontReviewsSection({
   productIdOrSlug,
   productBackendId,
 }: StorefrontReviewsSectionProps) {
-  const { activeMarket } = useMarket();
+  const { activeMarket, buildMarketPath } = useMarket();
+  const { isLoggedIn, customerToken } = useStore();
   const [summary, setSummary] = useState<ProductRatingSummaryDto | null>(null);
   const [eligibleItems, setEligibleItems] = useState<ReviewEligibleItemDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,27 +34,37 @@ export function StorefrontReviewsSection({
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  const loadSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const loadReviews = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     try {
       const data = await fetchStoreProductReviewsApi(
         productBackendId || productIdOrSlug,
       );
+      if (!mountedRef.current || seq !== loadSeqRef.current) return;
       setSummary(data);
-      const elig = await fetchMyReviewEligibleItemsApi();
-      setEligibleItems(
-        elig.filter(
-          (i) =>
-            !i.alreadyReviewed &&
-            (i.productId === data.productId || i.productSlug === productIdOrSlug),
-        ),
-      );
     } catch {
+      if (!mountedRef.current || seq !== loadSeqRef.current) return;
       setSummary(null);
     } finally {
-      setLoading(false);
+      if (mountedRef.current && seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [productBackendId, productIdOrSlug]);
 
@@ -59,14 +72,42 @@ export function StorefrontReviewsSection({
     const t = window.setTimeout(() => {
       void loadReviews();
     }, 0);
-    return () => window.clearTimeout(t);
+    return () => {
+      window.clearTimeout(t);
+    };
   }, [loadReviews]);
+
+  useEffect(() => {
+    if (!isLoggedIn || !customerToken || !summary) {
+      const t = window.setTimeout(() => setEligibleItems([]), 0);
+      return () => window.clearTimeout(t);
+    }
+    let cancelled = false;
+    void fetchMyReviewEligibleItemsApi()
+      .then((elig) => {
+        if (cancelled) return;
+        setEligibleItems(
+          elig.filter(
+            (i) =>
+              !i.alreadyReviewed &&
+              (i.productId === summary.productId ||
+                i.productSlug === productIdOrSlug),
+          ),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setEligibleItems([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [customerToken, isLoggedIn, productIdOrSlug, summary]);
 
   const matchedEligible = eligibleItems[0];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!summary) return;
+    if (!summary || !isLoggedIn) return;
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -80,16 +121,19 @@ export function StorefrontReviewsSection({
       });
       setTitle("");
       setBody("");
-      setFeedback(
-        "Thank you. Your review has been submitted and is pending moderation.",
-      );
+      setFeedback({
+        type: "success",
+        text: "Thank you. Your review has been submitted and is pending moderation.",
+      });
       await loadReviews();
     } catch (err) {
-      setFeedback(
-        err instanceof Error
-          ? err.message
-          : "Sign in to submit a review for this piece.",
-      );
+      setFeedback({
+        type: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Unable to submit your review right now.",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -237,10 +281,13 @@ export function StorefrontReviewsSection({
               id="review-headline-input"
               type="text"
               required
+              minLength={2}
+              maxLength={140}
+              disabled={!isLoggedIn}
               placeholder="Review headline"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="h-10 w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:text-sm"
+              className="h-10 w-full rounded-md border border-hairline bg-canvas px-3 text-base disabled:opacity-60 sm:text-sm"
             />
           </div>
           <div>
@@ -251,24 +298,47 @@ export function StorefrontReviewsSection({
               id="review-body-input"
               rows={4}
               required
+              minLength={5}
+              maxLength={2000}
+              disabled={!isLoggedIn}
               placeholder="Share feedback on fabric, stitching, and fit..."
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              className="w-full rounded-md border border-hairline bg-canvas p-3 text-base sm:text-sm"
+              className="w-full rounded-md border border-hairline bg-canvas p-3 text-base disabled:opacity-60 sm:text-sm"
             />
           </div>
-          <button
-            type="submit"
-            disabled={submitting || !summary}
-            className="min-h-[42px] w-full rounded-md bg-obsidian py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas transition hover:bg-obsidian-soft disabled:opacity-50"
-          >
-            {submitting ? "Submitting..." : "Submit Review"}
-          </button>
+          {isLoggedIn ? (
+            <button
+              type="submit"
+              disabled={submitting || !summary}
+              className="min-h-[42px] w-full rounded-md bg-obsidian py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas transition hover:bg-obsidian-soft disabled:opacity-50"
+            >
+              {submitting ? "Submitting..." : "Submit Review"}
+            </button>
+          ) : (
+            <Link
+              href={buildMarketPath("/login")}
+              className="flex min-h-[42px] w-full items-center justify-center rounded-md bg-obsidian py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas transition hover:bg-obsidian-soft"
+            >
+              Sign In to Write a Review
+            </Link>
+          )}
 
           {feedback && (
-            <p className="flex items-start gap-1.5 rounded-md bg-champagne/60 p-2.5 text-xs text-obsidian">
-              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald" />
-              <span>{feedback}</span>
+            <p
+              role={feedback.type === "error" ? "alert" : "status"}
+              className={`flex items-start gap-1.5 rounded-md p-2.5 text-xs ${
+                feedback.type === "error"
+                  ? "bg-garnet/10 text-garnet"
+                  : "bg-champagne/60 text-obsidian"
+              }`}
+            >
+              {feedback.type === "error" ? (
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-garnet" />
+              ) : (
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald" />
+              )}
+              <span>{feedback.text}</span>
             </p>
           )}
         </form>

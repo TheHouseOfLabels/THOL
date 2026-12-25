@@ -127,10 +127,10 @@ export function checkIndianPincode(
   return {
     valid: true,
     serviceable: true,
-    regionLabel: "Pan-India Dispatch",
+    regionLabel: "Pincode Format Check",
     dispatchNote: `${shippingSummary} ${codNote}`,
     codAvailable,
     shippingSummary,
-    message: `Valid Indian pincode (${clean}). Final courier option, transit estimate & serviceability are confirmed during dispatch.`,
+    message: `Pincode format valid (${clean}). Courier serviceability, delivery eligibility, and transit estimate are confirmed at checkout.`,
   };
 }

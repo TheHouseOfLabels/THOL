@@ -47,6 +47,7 @@ export function SearchDialog() {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState("all");
   const [matches, setMatches] = useState<Product[]>([]);
+  const [totalMatches, setTotalMatches] = useState(0);
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
 
@@ -81,6 +82,7 @@ export function SearchDialog() {
         );
         if (!cancelled && !controller.signal.aborted) {
           setMatches(res.items);
+          setTotalMatches(res.meta.total);
         }
       } catch (err) {
         if (!cancelled && !controller.signal.aborted) {
@@ -88,6 +90,7 @@ export function SearchDialog() {
             err instanceof Error ? err.message : "Unable to search catalog",
           );
           setMatches([]);
+          setTotalMatches(0);
         }
       } finally {
         if (!cancelled && !controller.signal.aborted) {
@@ -241,7 +244,7 @@ export function SearchDialog() {
             <div className="mb-3 flex items-center justify-between">
               <span className="text-xs font-semibold text-ink-secondary">
                 {query.trim()
-                  ? `Matches (${matches.length})`
+                  ? `Matches (${totalMatches})`
                   : "Featured Picks"}
               </span>
               <button
@@ -331,7 +334,9 @@ export function SearchDialog() {
                           undefined,
                           true,
                           firstPurchasable?.id,
-                        );
+                        ).then((ok) => {
+                          if (ok) closeSearch();
+                        });
                       }}
                       aria-label={`Quick add ${p.name}`}
                       className="rounded-md border border-hairline p-1.5 text-ink hover:bg-obsidian hover:text-canvas disabled:cursor-not-allowed disabled:opacity-35"

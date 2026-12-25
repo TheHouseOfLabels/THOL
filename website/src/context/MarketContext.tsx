@@ -77,10 +77,24 @@ function buildHintMarket(
     return FALLBACK_INDIA_MARKET;
   }
   return {
-    ...FALLBACK_INDIA_MARKET,
     countryCode: code,
-    isDefault: false,
+    countryName: code,
+    currencyCode: "",
+    currencyMinorUnit: 2,
     locale: localeSlug || `en-${code.toLowerCase()}`,
+    isDefault: false,
+    codEnabled: false,
+    allowedPaymentMethods: ["card"],
+    postalCodeLabel: "Postal Code",
+    postalCodeRequired: true,
+    postalCodeRegex: null,
+    dutiesMode: "unconfigured",
+    dutiesNoticeText: null,
+    shippingPolicyConfigured: false,
+    returnPolicyConfigured: false,
+    returnWindowDays: null,
+    exchangeEnabled: false,
+    shippingRates: [],
   };
 }
 
@@ -189,7 +203,19 @@ export function MarketProvider({ children }: { children: ReactNode }) {
       if (detected?.matchedMarket) {
         setResolvedMarket(detected.matchedMarket);
         if (detected.source === "cf_header" || pathMarket || urlCountry) {
+          const prevCookie = getStoredMarketCodeClient();
           setStoredMarketCodeClient(detected.matchedMarket.countryCode);
+          if (
+            urlCountry &&
+            prevCookie !== detected.matchedMarket.countryCode &&
+            typeof window !== "undefined"
+          ) {
+            window.dispatchEvent(
+              new CustomEvent("thol:market-changed", {
+                detail: { countryCode: detected.matchedMarket.countryCode },
+              }),
+            );
+          }
         }
       } else if (marketsList.length > 0) {
         const matched = preferred
@@ -254,6 +280,7 @@ export function MarketProvider({ children }: { children: ReactNode }) {
       const search = qIdx >= 0 ? beforeHash.slice(qIdx) : "";
       if (
         NON_LOCALIZED_PATHS.has(pathname) ||
+        pathname === "/api" ||
         pathname.startsWith("/api/") ||
         pathname.startsWith("/images/") ||
         pathname.startsWith("/brand/") ||
@@ -268,25 +295,29 @@ export function MarketProvider({ children }: { children: ReactNode }) {
 
   const formatMinor = useCallback(
     (amountMinor: number, options?: { trimZeroDecimals?: boolean }) =>
-      formatMoneyMinor(
-        amountMinor,
-        activeMarket.currencyCode,
-        activeMarket.locale,
-        activeMarket.currencyMinorUnit,
-        options,
-      ),
+      activeMarket.currencyCode
+        ? formatMoneyMinor(
+            amountMinor,
+            activeMarket.currencyCode,
+            activeMarket.locale,
+            activeMarket.currencyMinorUnit,
+            options,
+          )
+        : "—",
     [activeMarket],
   );
 
   const formatMajor = useCallback(
     (amountMajor: number) =>
-      formatMoneyMinor(
-        majorToMinor(amountMajor, activeMarket.currencyMinorUnit),
-        activeMarket.currencyCode,
-        activeMarket.locale,
-        activeMarket.currencyMinorUnit,
-        { trimZeroDecimals: true },
-      ),
+      activeMarket.currencyCode
+        ? formatMoneyMinor(
+            majorToMinor(amountMajor, activeMarket.currencyMinorUnit),
+            activeMarket.currencyCode,
+            activeMarket.locale,
+            activeMarket.currencyMinorUnit,
+            { trimZeroDecimals: true },
+          )
+        : "—",
     [activeMarket],
   );
 
@@ -326,6 +357,7 @@ export function MarketProvider({ children }: { children: ReactNode }) {
       if (url.origin !== window.location.origin) return;
       if (
         NON_LOCALIZED_PATHS.has(url.pathname) ||
+        url.pathname === "/api" ||
         url.pathname.startsWith("/api/") ||
         url.pathname.startsWith("/images/") ||
         url.pathname.startsWith("/brand/") ||

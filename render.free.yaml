@@ -9,6 +9,9 @@
 # This uses 1 Render Free Web Service (~744 hrs/mo, fits within 750 free workspace hrs/mo)
 # with REDIS_ENABLED=false and no separate worker or Redis container.
 # Note: Free instances have 512 MB RAM and sleep after 15 min idle without the cron ping.
+# IMPORTANT: Render Free web services do not support preDeployCommand. After deploying schema
+# changes, run `node dist/database/migrate.js` (or `pnpm db:migrate`) manually against
+# DIRECT_DATABASE_URL from a shell/CI job before serving traffic expecting new tables/columns.
 # For high-concurrency Instagram launch drops, upgrade to render.yaml / render.prod.yaml.
 
 services:

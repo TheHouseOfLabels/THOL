@@ -122,6 +122,14 @@ export class RazorpayGatewayAdapter implements PaymentGatewayAdapter {
   verifyClientSignature(params: VerifyClientPaymentParams): boolean {
     const { keySecret } = this.getCredentials();
     if (!keySecret) return false;
+    if (
+      !params.gatewayOrderId ||
+      !params.gatewayPaymentId ||
+      params.gatewayOrderId.includes("|") ||
+      params.gatewayPaymentId.includes("|")
+    ) {
+      return false;
+    }
 
     const expected = createHmac("sha256", keySecret)
       .update(`${params.gatewayOrderId}|${params.gatewayPaymentId}`)
@@ -211,11 +219,10 @@ export class RazorpayGatewayAdapter implements PaymentGatewayAdapter {
       .update(rawBody)
       .digest("hex");
 
+    const valid = safeCompareHex(expected, sig);
     return {
-      valid: safeCompareHex(expected, sig),
-      reason: safeCompareHex(expected, sig)
-        ? undefined
-        : "Invalid Razorpay HMAC webhook signature",
+      valid,
+      reason: valid ? undefined : "Invalid Razorpay HMAC webhook signature",
     };
   }
 

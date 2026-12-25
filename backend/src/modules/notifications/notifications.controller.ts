@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Headers,
@@ -91,18 +92,16 @@ export class ResendWebhooksController {
     @Req() req: Request & { rawBody?: Buffer },
     @Headers() headers: Record<string, string | string[] | undefined>,
   ) {
-    const rawBody =
-      req.rawBody ??
-      Buffer.from(
-        typeof req.body === "string"
-          ? req.body
-          : JSON.stringify(req.body ?? {}),
-        "utf8",
-      );
+    if (!req.rawBody || req.rawBody.length === 0) {
+      throw new BadRequestException({
+        code: "MISSING_RAW_BODY",
+        message: "Raw request body is required for Resend webhook signature verification",
+      });
+    }
 
     // Signature verification happens on rawBody inside the service BEFORE JSON.parse
     return this.notificationsService.processResendWebhook(
-      rawBody,
+      req.rawBody,
       null,
       headers,
     );

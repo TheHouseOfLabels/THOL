@@ -248,6 +248,19 @@ export class PaymentsService {
       });
     }
 
+    if (fetched.status !== "captured") {
+      return {
+        verified: false,
+        idempotent: false,
+        orderStatus: ownedOrder.orderStatus,
+        paymentStatus: ownedOrder.paymentStatus,
+        transactionStatus: fetched.status,
+        autoRefundTriggered: false,
+        autoRefundRef: null,
+        message: `Payment is currently '${fetched.status}' and has not been captured yet. Your order will be confirmed once capture completes.`,
+      };
+    }
+
     const verificationOutcome = await this.dbService.withTransaction(
       async (tx, rawClient) => {
         const captured = await this.handlePaymentCapturedTx(tx, rawClient, {
@@ -273,13 +286,21 @@ export class PaymentsService {
             message: captured.message,
           } as PaymentVerificationResultDto,
           emailIds: captured.emailIds,
+          pendingAutoRefund: captured.pendingAutoRefund,
         };
       },
     );
 
-    await this.notificationsService.dispatchOutboxAfterCommit(
-      verificationOutcome.emailIds,
-    );
+    let allEmailIds = [...verificationOutcome.emailIds];
+    if (verificationOutcome.pendingAutoRefund) {
+      const refOutcome =
+        await this.refundsService.executeAndFinalizeAutoRecoveryRefund(
+          verificationOutcome.pendingAutoRefund,
+        );
+      allEmailIds.push(refOutcome.emailId);
+    }
+
+    await this.notificationsService.dispatchOutboxAfterCommit(allEmailIds);
     return verificationOutcome.result;
   }
 
@@ -774,6 +795,9 @@ export class PaymentsService {
               status: "ignored_duplicate",
             },
             emailIds: [] as Array<string | null>,
+            pendingAutoRefund: null as Awaited<
+              ReturnType<RefundsService["prepareAutoRecoveryRefundTx"]>
+            > | null,
           };
         }
 
@@ -802,9 +826,16 @@ export class PaymentsService {
       },
     );
 
-    await this.notificationsService.dispatchOutboxAfterCommit(
-      webhookOutcome.emailIds,
-    );
+    const outboxIds = [...webhookOutcome.emailIds];
+    if (webhookOutcome.pendingAutoRefund) {
+      const refOutcome =
+        await this.refundsService.executeAndFinalizeAutoRecoveryRefund(
+          webhookOutcome.pendingAutoRefund,
+        );
+      outboxIds.push(refOutcome.emailId);
+    }
+
+    await this.notificationsService.dispatchOutboxAfterCommit(outboxIds);
     return webhookOutcome.response;
   }
 
@@ -819,6 +850,9 @@ export class PaymentsService {
     let outcome: {
       dto: WebhookEventDto;
       emailIds: Array<string | null>;
+      pendingAutoRefund: Awaited<
+        ReturnType<RefundsService["prepareAutoRecoveryRefundTx"]>
+      > | null;
     };
 
     try {
@@ -910,6 +944,7 @@ export class PaymentsService {
               : null,
           },
           emailIds: replayRes.emailIds,
+          pendingAutoRefund: replayRes.pendingAutoRefund,
         };
       });
     } catch (err) {
@@ -929,7 +964,16 @@ export class PaymentsService {
       throw err;
     }
 
-    await this.notificationsService.dispatchOutboxAfterCommit(outcome.emailIds);
+    const outboxIds = [...outcome.emailIds];
+    if (outcome.pendingAutoRefund) {
+      const refOutcome =
+        await this.refundsService.executeAndFinalizeAutoRecoveryRefund(
+          outcome.pendingAutoRefund,
+        );
+      outboxIds.push(refOutcome.emailId);
+    }
+
+    await this.notificationsService.dispatchOutboxAfterCommit(outboxIds);
     return outcome.dto;
   }
 
@@ -942,6 +986,9 @@ export class PaymentsService {
   ): Promise<{
     response: Record<string, unknown>;
     emailIds: Array<string | null>;
+    pendingAutoRefund: Awaited<
+      ReturnType<RefundsService["prepareAutoRecoveryRefundTx"]>
+    > | null;
   }> {
     const now = new Date();
 
@@ -974,6 +1021,7 @@ export class PaymentsService {
             status: "failed",
           },
           emailIds: [],
+          pendingAutoRefund: null,
         };
       }
 
@@ -1000,6 +1048,7 @@ export class PaymentsService {
             status: "failed",
           },
           emailIds: [],
+          pendingAutoRefund: null,
         };
       }
 
@@ -1027,6 +1076,7 @@ export class PaymentsService {
             status: "failed",
           },
           emailIds: [],
+          pendingAutoRefund: null,
         };
       }
 
@@ -1076,6 +1126,7 @@ export class PaymentsService {
             autoRefundTriggered: Boolean(cap.autoRefund),
           },
           emailIds: cap.emailIds,
+          pendingAutoRefund: cap.pendingAutoRefund,
         };
       } else {
         const failRes = await this.handlePaymentFailedTx(tx, rawClient, {
@@ -1108,6 +1159,7 @@ export class PaymentsService {
             ignoredOutOfOrder: failRes.ignored,
           },
           emailIds: [],
+          pendingAutoRefund: null,
         };
       }
     }
@@ -1400,6 +1452,7 @@ export class PaymentsService {
             status: "processed",
           },
           emailIds: [refundEmailId],
+          pendingAutoRefund: null,
         };
       }
     }
@@ -1421,6 +1474,7 @@ export class PaymentsService {
         status: "processed",
       },
       emailIds: [],
+      pendingAutoRefund: null,
     };
   }
 
@@ -1522,12 +1576,15 @@ export class PaymentsService {
           order,
           txn,
           autoRefund: null as typeof refunds.$inferSelect | null,
+          pendingAutoRefund: null as Awaited<
+            ReturnType<RefundsService["prepareAutoRecoveryRefundTx"]>
+          > | null,
           emailIds: [] as Array<string | null>,
           message: "Payment already verified and captured",
         };
       }
 
-      // A different payment transaction captured funds on an already-paid order — trigger automatic full recovery refund.
+      // A different payment transaction captured funds on an already-paid order — prepare automatic full recovery refund (external HTTP runs post-commit).
       const [dupTxn] = await tx
         .update(paymentTransactions)
         .set({
@@ -1547,8 +1604,8 @@ export class PaymentsService {
         .where(eq(paymentTransactions.id, txn.id))
         .returning();
 
-      const { refund: autoRefund, emailId: refundEmailId } =
-        await this.refundsService.initiateAutoRecoveryRefundTx(tx, {
+      const preparedDupRefund =
+        await this.refundsService.prepareAutoRecoveryRefundTx(tx, {
           order,
           txn: dupTxn!,
           failureReason: `Duplicate capture on ${dupTxn!.transactionRef} (order already paid via ${winningTxn?.transactionRef ?? "prior capture"})`,
@@ -1562,7 +1619,7 @@ export class PaymentsService {
           toOrderStatus: order.orderStatus,
           fromPaymentStatus: order.paymentStatus,
           toPaymentStatus: order.paymentStatus,
-          label: `Duplicate capture detected (${dupTxn!.transactionRef}) — auto-refund ${autoRefund.refundRef}`,
+          label: `Duplicate capture detected (${dupTxn!.transactionRef}) — auto-refund ${preparedDupRefund.refund.refundRef}`,
           note: `Extra gatewayPaymentId=${params.gatewayPaymentId}; winning txn=${winningTxn?.transactionRef ?? "unknown"}`,
           actorType: "system",
           actorLabel: params.actorLabel,
@@ -1573,8 +1630,9 @@ export class PaymentsService {
         alreadyCaptured: false,
         order,
         txn: dupTxn!,
-        autoRefund,
-        emailIds: [refundEmailId] as Array<string | null>,
+        autoRefund: preparedDupRefund.refund,
+        pendingAutoRefund: preparedDupRefund,
+        emailIds: [] as Array<string | null>,
         message: "Duplicate capture detected — automatic full refund initiated",
       };
     }
@@ -1595,33 +1653,20 @@ export class PaymentsService {
       .where(eq(paymentTransactions.id, txn.id))
       .returning();
 
-    // If order was cancelled BEFORE late payment capture arrived, never fulfil; trigger auto-refund
+    // If order was cancelled BEFORE late payment capture arrived, never fulfil; prepare auto-refund (external HTTP runs post-commit)
     if (order.orderStatus === "cancelled") {
-      const { refund: autoRefund, emailId: refundEmailId } =
-        await this.refundsService.initiateAutoRecoveryRefundTx(tx, {
+      const preparedCancelRefund =
+        await this.refundsService.prepareAutoRecoveryRefundTx(tx, {
           order,
           txn: updatedTxn!,
           failureReason: "Order was already cancelled prior to late payment capture",
         });
-      const nextPayStatus: PaymentStatus =
-        autoRefund.status === "succeeded" ? "refunded" : "successful";
       const [updatedOrder] = await tx
         .update(orders)
         .set({
-          paymentStatus: nextPayStatus,
-          refundedPaise:
-            autoRefund.status === "succeeded"
-              ? Math.min(
-                  order.totalPayablePaise,
-                  order.refundedPaise + autoRefund.amountPaise,
-                )
-              : order.refundedPaise,
-          ...(autoRefund.status !== "succeeded"
-            ? {
-                refundPendingAfterCancel: true,
-                refundPendingReason: `Late capture auto-refund ${autoRefund.refundRef} pending (${autoRefund.status})`,
-              }
-            : {}),
+          paymentStatus: "successful",
+          refundPendingAfterCancel: true,
+          refundPendingReason: `Late capture auto-refund ${preparedCancelRefund.refund.refundRef} initiated`,
           updatedAt: now,
         })
         .where(eq(orders.id, order.id))
@@ -1634,8 +1679,8 @@ export class PaymentsService {
         fromOrderStatus: order.orderStatus,
         toOrderStatus: order.orderStatus,
         fromPaymentStatus: order.paymentStatus,
-        toPaymentStatus: nextPayStatus,
-        label: `Late capture on cancelled order — auto-refund ${autoRefund.refundRef}`,
+        toPaymentStatus: "successful",
+        label: `Late capture on cancelled order — auto-refund ${preparedCancelRefund.refund.refundRef}`,
         actorType: "system",
         actorLabel: params.actorLabel,
       });
@@ -1644,9 +1689,10 @@ export class PaymentsService {
         alreadyCaptured: false,
         order: updatedOrder!,
         txn: updatedTxn!,
-        autoRefund,
-        emailIds: [refundEmailId] as Array<string | null>,
-        message: `Late capture detected on cancelled order; automated refund ${autoRefund.refundRef} initiated`,
+        autoRefund: preparedCancelRefund.refund,
+        pendingAutoRefund: preparedCancelRefund,
+        emailIds: [] as Array<string | null>,
+        message: `Late capture detected on cancelled order; automated refund ${preparedCancelRefund.refund.refundRef} initiated`,
       };
     }
 
@@ -1686,8 +1732,8 @@ export class PaymentsService {
         );
 
       if (!reallocated.allocated) {
-        const { refund: autoRefund, emailId: refundEmailId } =
-          await this.refundsService.initiateAutoRecoveryRefundTx(tx, {
+        const preparedExpiredRefund =
+          await this.refundsService.prepareAutoRecoveryRefundTx(tx, {
             order,
             txn: updatedTxn!,
             failureReason:
@@ -1697,29 +1743,15 @@ export class PaymentsService {
 
         await this.couponsService.releaseRedemptionTx(tx, order.id);
 
-        const nextPayStatus: PaymentStatus =
-          autoRefund.status === "succeeded" ? "refunded" : "successful";
-
         const [cancelledOrder] = await tx
           .update(orders)
           .set({
             orderStatus: "cancelled",
-            paymentStatus: nextPayStatus,
-            refundedPaise:
-              autoRefund.status === "succeeded"
-                ? Math.min(
-                    order.totalPayablePaise,
-                    order.refundedPaise + autoRefund.amountPaise,
-                  )
-                : order.refundedPaise,
-            ...(autoRefund.status !== "succeeded"
-              ? {
-                  refundPendingAfterCancel: true,
-                  refundPendingReason: `Late capture auto-refund ${autoRefund.refundRef} pending (${autoRefund.status})`,
-                }
-              : {}),
+            paymentStatus: "successful",
+            refundPendingAfterCancel: true,
+            refundPendingReason: `Late capture auto-refund ${preparedExpiredRefund.refund.refundRef} initiated`,
             cancelledAt: now,
-            cancellationReason: `Late payment captured after reservation expiry; stock unavailable (${autoRefund.refundRef})`,
+            cancellationReason: `Late payment captured after reservation expiry; stock unavailable (${preparedExpiredRefund.refund.refundRef})`,
             updatedAt: now,
           })
           .where(eq(orders.id, order.id))
@@ -1732,8 +1764,8 @@ export class PaymentsService {
           fromOrderStatus: order.orderStatus,
           toOrderStatus: "cancelled",
           fromPaymentStatus: order.paymentStatus,
-          toPaymentStatus: nextPayStatus,
-          label: `Late capture unfulfillable — auto-refund ${autoRefund.refundRef}`,
+          toPaymentStatus: "successful",
+          label: `Late capture unfulfillable — auto-refund ${preparedExpiredRefund.refund.refundRef}`,
           note: reallocated.failureReason ?? null,
           actorType: "system",
           actorLabel: params.actorLabel,
@@ -1743,9 +1775,10 @@ export class PaymentsService {
           alreadyCaptured: false,
           order: cancelledOrder!,
           txn: updatedTxn!,
-          autoRefund,
-          emailIds: [refundEmailId] as Array<string | null>,
-          message: `Payment captured after reservation expiry, stock unavailable — automated refund ${autoRefund.refundRef} initiated`,
+          autoRefund: preparedExpiredRefund.refund,
+          pendingAutoRefund: preparedExpiredRefund,
+          emailIds: [] as Array<string | null>,
+          message: `Payment captured after reservation expiry, stock unavailable — automated refund ${preparedExpiredRefund.refund.refundRef} initiated`,
         };
       }
 
@@ -1840,6 +1873,9 @@ export class PaymentsService {
       order: confirmedOrder!,
       txn: updatedTxn!,
       autoRefund: null as typeof refunds.$inferSelect | null,
+      pendingAutoRefund: null as Awaited<
+        ReturnType<RefundsService["prepareAutoRecoveryRefundTx"]>
+      > | null,
       emailIds: [payEmailId] as Array<string | null>,
       message: recoveryUsed
         ? "Late payment verified; remaining stock re-allocated and order confirmed"

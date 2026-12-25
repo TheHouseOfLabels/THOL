@@ -37,6 +37,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { HotCacheService } from "../../common/cache/hot-cache.service";
+import { escapeLikePattern } from "../../common/utils/sql.util";
 import { DatabaseService } from "../../database/database.service";
 import {
   backInStockAlerts,
@@ -217,63 +218,115 @@ export class CatalogProductsService {
         varConditions.push(inArray(productVariants.size, requestedSizes));
       }
       if (requestedColors.length === 1) {
+        const pattern = `%${escapeLikePattern(requestedColors[0]!)}%`;
         varConditions.push(
-          ilike(productVariants.colourName, `%${requestedColors[0]}%`),
+          sql`${productVariants.colourName} ILIKE ${pattern} ESCAPE '\\'`,
         );
       } else if (requestedColors.length > 1) {
         varConditions.push(
           or(
-            ...requestedColors.map((c) =>
-              ilike(productVariants.colourName, `%${c}%`),
-            ),
+            ...requestedColors.map((c) => {
+              const pattern = `%${escapeLikePattern(c)}%`;
+              return sql`${productVariants.colourName} ILIKE ${pattern} ESCAPE '\\'`;
+            }),
           )!,
         );
       }
       if (requestedFabrics.length === 1) {
+        const pattern = `%${escapeLikePattern(requestedFabrics[0]!)}%`;
         varConditions.push(
-          ilike(productVariants.fabric, `%${requestedFabrics[0]}%`),
+          or(
+            sql`${productVariants.fabric} ILIKE ${pattern} ESCAPE '\\'`,
+            sql`${products.fabric} ILIKE ${pattern} ESCAPE '\\'`,
+          )!,
         );
       } else if (requestedFabrics.length > 1) {
         varConditions.push(
           or(
-            ...requestedFabrics.map((f) =>
-              ilike(productVariants.fabric, `%${f}%`),
-            ),
+            ...requestedFabrics.flatMap((f) => {
+              const pattern = `%${escapeLikePattern(f)}%`;
+              return [
+                sql`${productVariants.fabric} ILIKE ${pattern} ESCAPE '\\'`,
+                sql`${products.fabric} ILIKE ${pattern} ESCAPE '\\'`,
+              ];
+            }),
           )!,
         );
       }
 
       const matchingVarRows = query.inStockOnly
-        ? await this.dbService.db
-            .selectDistinct({ productId: productVariants.productId })
-            .from(productVariants)
-            .innerJoin(
-              inventoryBalances,
-              eq(inventoryBalances.variantId, productVariants.id),
-            )
-            .where(
-              and(
-                ...varConditions,
-                eq(productVariants.status, "active"),
-                eq(inventoryBalances.verificationStatus, "verified"),
-                eq(inventoryBalances.comingSoon, false),
-                or(
-                  and(
-                    eq(inventoryBalances.isTracked, false),
-                    eq(productVariants.isCustomTailoring, true),
-                  ),
-                  sql`${inventoryBalances.availableQty} > 0`,
+        ? requestedFabrics.length > 0
+          ? await this.dbService.db
+              .selectDistinct({ productId: productVariants.productId })
+              .from(productVariants)
+              .innerJoin(
+                products,
+                and(
+                  eq(productVariants.productId, products.id),
+                  isNull(products.deletedAt),
                 ),
-              ),
-            )
-        : await this.dbService.db
-            .selectDistinct({ productId: productVariants.productId })
-            .from(productVariants)
-            .where(and(...varConditions));
+              )
+              .innerJoin(
+                inventoryBalances,
+                eq(inventoryBalances.variantId, productVariants.id),
+              )
+              .where(
+                and(
+                  ...varConditions,
+                  eq(productVariants.status, "active"),
+                  eq(inventoryBalances.verificationStatus, "verified"),
+                  eq(inventoryBalances.comingSoon, false),
+                  or(
+                    and(
+                      eq(inventoryBalances.isTracked, false),
+                      eq(productVariants.isCustomTailoring, true),
+                    ),
+                    sql`${inventoryBalances.availableQty} > 0`,
+                  ),
+                ),
+              )
+          : await this.dbService.db
+              .selectDistinct({ productId: productVariants.productId })
+              .from(productVariants)
+              .innerJoin(
+                inventoryBalances,
+                eq(inventoryBalances.variantId, productVariants.id),
+              )
+              .where(
+                and(
+                  ...varConditions,
+                  eq(productVariants.status, "active"),
+                  eq(inventoryBalances.verificationStatus, "verified"),
+                  eq(inventoryBalances.comingSoon, false),
+                  or(
+                    and(
+                      eq(inventoryBalances.isTracked, false),
+                      eq(productVariants.isCustomTailoring, true),
+                    ),
+                    sql`${inventoryBalances.availableQty} > 0`,
+                  ),
+                ),
+              )
+        : requestedFabrics.length > 0
+          ? await this.dbService.db
+              .selectDistinct({ productId: productVariants.productId })
+              .from(productVariants)
+              .innerJoin(
+                products,
+                and(
+                  eq(productVariants.productId, products.id),
+                  isNull(products.deletedAt),
+                ),
+              )
+              .where(and(...varConditions))
+          : await this.dbService.db
+              .selectDistinct({ productId: productVariants.productId })
+              .from(productVariants)
+              .where(and(...varConditions));
 
       const matchingVarProductIds = matchingVarRows.map((v) => v.productId);
 
-      // For fabric filter alone, also match product-level fabric attribute in SQL
+      // For fabric filter alone, also match product-level fabric attribute in SQL (covers products with zero variants)
       if (
         requestedFabrics.length > 0 &&
         requestedSizes.length === 0 &&
@@ -287,10 +340,11 @@ export class CatalogProductsService {
             and(
               isNull(products.deletedAt),
               requestedFabrics.length === 1
-                ? ilike(products.fabric, `%${requestedFabrics[0]}%`)
+                ? sql`${products.fabric} ILIKE ${`%${escapeLikePattern(requestedFabrics[0]!)}%`} ESCAPE '\\'`
                 : or(
-                    ...requestedFabrics.map((f) =>
-                      ilike(products.fabric, `%${f}%`),
+                    ...requestedFabrics.map(
+                      (f) =>
+                        sql`${products.fabric} ILIKE ${`%${escapeLikePattern(f)}%`} ESCAPE '\\'`,
                     ),
                   )!,
             ),
@@ -397,15 +451,15 @@ export class CatalogProductsService {
       : [];
 
     for (const tok of tokens) {
-      const pattern = `%${tok}%`;
+      const pattern = `%${escapeLikePattern(tok)}%`;
       conditions.push(
         or(
-          ilike(products.name, pattern),
-          ilike(products.skuBase, pattern),
-          ilike(products.fabric, pattern),
-          ilike(products.craftsmanshipNotes, pattern),
-          ilike(products.shortDescription, pattern),
-          sql`COALESCE(${products.tags}::text, '') ILIKE ${pattern}`,
+          sql`${products.name} ILIKE ${pattern} ESCAPE '\\'`,
+          sql`${products.skuBase} ILIKE ${pattern} ESCAPE '\\'`,
+          sql`${products.fabric} ILIKE ${pattern} ESCAPE '\\'`,
+          sql`${products.craftsmanshipNotes} ILIKE ${pattern} ESCAPE '\\'`,
+          sql`${products.shortDescription} ILIKE ${pattern} ESCAPE '\\'`,
+          sql`COALESCE(${products.tags}::text, '') ILIKE ${pattern} ESCAPE '\\'`,
         )!,
       );
     }
@@ -413,10 +467,13 @@ export class CatalogProductsService {
     const whereClause = and(...conditions);
     const offset = (query.page - 1) * query.limit;
 
+    const escapedNeedlePattern = searchNeedle
+      ? `%${escapeLikePattern(searchNeedle)}%`
+      : "";
     const finalOrderClauses =
       searchNeedle && query.sort === "featured"
         ? [
-            sql`CASE WHEN lower(${products.skuBase}) = ${searchNeedle} THEN 100 WHEN lower(${products.skuBase}) LIKE ${`%${searchNeedle}%`} THEN 60 WHEN lower(${products.name}) LIKE ${`%${searchNeedle}%`} THEN 50 ELSE 0 END DESC`,
+            sql`CASE WHEN lower(${products.skuBase}) = ${searchNeedle} THEN 100 WHEN lower(${products.skuBase}) LIKE ${escapedNeedlePattern} ESCAPE '\\' THEN 60 WHEN lower(${products.name}) LIKE ${escapedNeedlePattern} ESCAPE '\\' THEN 50 ELSE 0 END DESC`,
             ...orderClauses,
           ]
         : orderClauses;

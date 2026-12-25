@@ -13,6 +13,7 @@ function isSafeUnsubscribeUrl(value: string): boolean {
   const v = value.trim();
   if (!v || v.includes("\\") || /[\u0000-\u001f\u007f]/.test(v)) return false;
   if (isSafeCtaUrl(v)) return true;
+  if (process.env.NODE_ENV === "production") return false;
   try {
     const parsed = new URL(v);
     return (

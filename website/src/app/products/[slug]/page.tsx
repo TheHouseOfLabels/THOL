@@ -3,7 +3,12 @@ import { cookies, headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { isSafeRelativePath } from "@thol/contracts";
 import { ProductDetailClient } from "@/components/products/ProductDetailClient";
-import { absoluteUrl, buildMarketSeoAlternates, safeJsonLd } from "@/lib/seo";
+import {
+  absoluteUrl,
+  buildMarketSeoAlternates,
+  resolveOpenGraphLocale,
+  safeJsonLd,
+} from "@/lib/seo";
 import {
   fetchActiveStoreMarkets,
   parseLocalePrefix,
@@ -15,6 +20,18 @@ import {
 import { BRAND_INFO } from "@/lib/tokens";
 
 export const dynamic = "force-dynamic";
+
+function localizeSeoPath(innerPath: string, localePrefix?: string | null): string {
+  const clean = innerPath.startsWith("/") ? innerPath : `/${innerPath}`;
+  if (
+    localePrefix &&
+    localePrefix !== "/en-in" &&
+    parseLocalePrefix(`${localePrefix}/`)
+  ) {
+    return `${localePrefix}${clean === "/" ? "" : clean}`;
+  }
+  return clean;
+}
 
 export async function generateMetadata({
   params,
@@ -44,6 +61,10 @@ export async function generateMetadata({
       ? absoluteUrl(product.images[0])
       : undefined;
     const localePrefix = headerStore.get("x-thol-locale-prefix");
+    const localizedProductPath = localizeSeoPath(
+      `/products/${product.slug}`,
+      localePrefix,
+    );
 
     return {
       title: product.name,
@@ -57,7 +78,8 @@ export async function generateMetadata({
         type: "website",
         title: `${product.name} | ${BRAND_INFO.name}`,
         description,
-        url: absoluteUrl(`/products/${product.slug}`),
+        url: absoluteUrl(localizedProductPath),
+        locale: resolveOpenGraphLocale(activeMarkets, localePrefix),
         siteName: BRAND_INFO.name,
         images: primaryImage
           ? [{ url: primaryImage, alt: product.name }]
@@ -110,9 +132,19 @@ export default async function ProductPage({
   }
 
   const { product, relatedProducts } = result;
-  const productUrl = absoluteUrl(`/products/${product.slug}`);
+  const localePrefix = headerStore.get("x-thol-locale-prefix");
+  const productUrl = absoluteUrl(
+    localizeSeoPath(`/products/${product.slug}`, localePrefix),
+  );
+  const homeUrl = absoluteUrl(localizeSeoPath("/", localePrefix));
   const primaryCatLabel = product.categoryLabels[0] || "Collections";
   const primaryCatSlug = product.primaryCategory || "";
+  const categoryUrl = absoluteUrl(
+    localizeSeoPath(
+      primaryCatSlug ? `/collections/${primaryCatSlug}` : "/collections",
+      localePrefix,
+    ),
+  );
 
   const structuredData = {
     "@context": "https://schema.org",
@@ -153,15 +185,13 @@ export default async function ProductPage({
             "@type": "ListItem",
             position: 1,
             name: "Home",
-            item: absoluteUrl("/"),
+            item: homeUrl,
           },
           {
             "@type": "ListItem",
             position: 2,
             name: primaryCatLabel,
-            item: absoluteUrl(
-              primaryCatSlug ? `/collections/${primaryCatSlug}` : "/collections",
-            ),
+            item: categoryUrl,
           },
           {
             "@type": "ListItem",

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useAdmin } from "@/context/AdminContext";
 import { useStaffBackendSession } from "@/hooks/useStaffBackendSession";
+import { isMfaRequiredError, isMfaStrictModeOff } from "@/lib/catalog-api";
 import {
   exportCsv,
   formatMoney,
@@ -48,8 +49,8 @@ export function PaymentsView() {
   const canView = isLiveMode ? hasPermission("payments", "view") : true;
   const canRefund = isLiveMode && hasPermission("payments", "refund");
   const canRetryWebhook =
-    isLiveMode &&
-    (hasPermission("payments", "edit") || hasPermission("payments", "refund"));
+    isLiveMode && hasPermission("payments", "approve");
+  const mfaEnforced = !isMfaStrictModeOff(actor);
 
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedCurrency, setSelectedCurrency] = useState("INR");
@@ -228,7 +229,9 @@ export function PaymentsView() {
       await loadPayments();
     } catch (err) {
       pushToast(
-        "Refund Blocked",
+        isMfaRequiredError(err)
+          ? "Refund Blocked (Requires aal2 MFA)"
+          : "Refund Blocked",
         err instanceof Error ? err.message : undefined,
         "danger",
       );
@@ -308,26 +311,28 @@ export function PaymentsView() {
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900">
-            <div className="flex items-start gap-2.5">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-              <p>
-                <strong>MFA-Enforced Refunds Active:</strong> Executing{" "}
-                <span className="font-mono">POST /admin/payments/:id/refunds</span>{" "}
-                or retrying failed webhooks requires elevated{" "}
-                <span className="font-mono">aal2</span> staff authentication.
-              </p>
+          {mfaEnforced && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900">
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                <p>
+                  <strong>MFA-Enforced Refunds Active:</strong> Executing{" "}
+                  <span className="font-mono">POST /admin/payments/:id/refunds</span>{" "}
+                  or retrying failed webhooks requires elevated{" "}
+                  <span className="font-mono">aal2</span> staff authentication.
+                </p>
+              </div>
+              {actor && actor.aal !== "aal2" && (
+                <button
+                  type="button"
+                  onClick={openMfaDialog}
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-amber-700 px-3 text-[11px] font-semibold text-white hover:bg-amber-800"
+                >
+                  Verify MFA (aal1 → aal2)
+                </button>
+              )}
             </div>
-            {actor && actor.aal !== "aal2" && (
-              <button
-                type="button"
-                onClick={openMfaDialog}
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-amber-700 px-3 text-[11px] font-semibold text-white hover:bg-amber-800"
-              >
-                Verify MFA (aal1 → aal2)
-              </button>
-            )}
-          </div>
+          )}
 
           {loadError && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-garnet">
@@ -586,7 +591,9 @@ export function PaymentsView() {
                               })
                               .catch((err) => {
                                 pushToast(
-                                  "Webhook Retry Blocked (Requires aal2 MFA)",
+                                  isMfaRequiredError(err)
+                                    ? "Webhook Retry Blocked (Requires aal2 MFA)"
+                                    : "Webhook Retry Failed",
                                   err instanceof Error ? err.message : undefined,
                                   "danger",
                                 );

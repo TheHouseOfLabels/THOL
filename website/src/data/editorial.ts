@@ -189,7 +189,7 @@ export const FAQ_ITEMS = [
   {
     question: "What is The House Of Labels return policy?",
     answer:
-      "We accept returns within 3 days of the original delivery date. Returned pieces must be unused, unaltered, and in their original packaging with tags intact. Contact support@thehouseoflabels.shop or +91 97796 03101 within 3 days to initiate a return.",
+      "Return eligibility and the applicable return window depend on the active store policy and shipping destination shown at checkout and on our Return & Refund Policy page. Returned pieces must be unused, unaltered, and in their original packaging with tags intact.",
   },
   {
     question: "Can I visit the Amritsar flagship showroom or book a styling appointment?",

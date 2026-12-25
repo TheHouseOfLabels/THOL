@@ -24,8 +24,7 @@ const mediaOrigins = Array.from(
       "https://cdn.thehouseoflabels.shop",
       "https://api.thehouseoflabels.shop",
       "https://api-staging.thehouseoflabels.shop",
-      "http://localhost:4000",
-      "http://127.0.0.1:4000",
+      ...(isDev ? ["http://localhost:4000", "http://127.0.0.1:4000"] : []),
       extraApiOrigin,
       extraSupabaseOrigin,
     ].filter(Boolean),
@@ -40,8 +39,7 @@ const connectOrigins = Array.from(
       "wss://*.supabase.co",
       "https://api.thehouseoflabels.shop",
       "https://api-staging.thehouseoflabels.shop",
-      "http://localhost:4000",
-      "http://127.0.0.1:4000",
+      ...(isDev ? ["http://localhost:4000", "http://127.0.0.1:4000"] : []),
       extraApiOrigin,
       extraSupabaseOrigin,
       extraSupabaseWs,
@@ -94,8 +92,7 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
-    unoptimized:
-      process.env.CLOUDFLARE_DEPLOY === "true" || process.env.WORKERS_CI === "1",
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",
@@ -117,18 +114,22 @@ const nextConfig: NextConfig = {
         hostname: "cdn.thehouseoflabels.shop",
         pathname: "/**",
       },
-      {
-        protocol: "http",
-        hostname: "localhost",
-        port: "4000",
-        pathname: "/api/v1/store/media/assets/**",
-      },
-      {
-        protocol: "http",
-        hostname: "127.0.0.1",
-        port: "4000",
-        pathname: "/api/v1/store/media/assets/**",
-      },
+      ...(isDev
+        ? [
+            {
+              protocol: "http" as const,
+              hostname: "localhost",
+              port: "4000",
+              pathname: "/api/v1/store/media/assets/**",
+            },
+            {
+              protocol: "http" as const,
+              hostname: "127.0.0.1",
+              port: "4000",
+              pathname: "/api/v1/store/media/assets/**",
+            },
+          ]
+        : []),
     ],
   },
 };

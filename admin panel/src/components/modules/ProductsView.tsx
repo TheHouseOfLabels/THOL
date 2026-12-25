@@ -16,6 +16,7 @@ import {
   Copy,
   Download,
   Edit3,
+  ExternalLink,
   Eye,
   Plus,
   RefreshCw,
@@ -40,6 +41,7 @@ import {
   unpublishAdminProductApi,
 } from "@/lib/catalog-api";
 import { exportCsv, formatINR } from "@/lib/format";
+import { ADMIN_BRAND } from "@/lib/tokens";
 import { StaffApiSessionBanner } from "@/components/modules/StaffApiSessionBanner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -747,6 +749,19 @@ export function ProductsView() {
                 <p className="mt-2 line-clamp-2 text-xs text-ink-secondary">
                   {previewProd.shortDescription}
                 </p>
+                <a
+                  href={`${(
+                    process.env.NEXT_PUBLIC_STOREFRONT_URL ||
+                    (process.env.NODE_ENV === "production"
+                      ? ADMIN_BRAND.storefrontUrl
+                      : "http://localhost:3000")
+                  ).replace(/\/+$/, "")}/products/${encodeURIComponent(previewProd.slug)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-obsidian underline underline-offset-4 hover:text-gold"
+                >
+                  Open on Storefront <ExternalLink className="h-3.5 w-3.5" />
+                </a>
               </div>
             </div>
           </div>

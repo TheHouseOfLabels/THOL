@@ -49,6 +49,16 @@ export const passwordUpdateSchema = z.object({
 });
 export type PasswordUpdateInput = z.infer<typeof passwordUpdateSchema>;
 
+export const refreshTokenSchema = z.object({
+  refreshToken: z.string().trim().min(1).max(4096),
+});
+export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
+
+export const logoutSchema = z.object({
+  refreshToken: z.string().trim().min(1).max(4096).optional(),
+});
+export type LogoutInput = z.infer<typeof logoutSchema>;
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(128),
   newPassword: z.string().min(8).max(128),
@@ -241,6 +251,7 @@ export const AuthenticatedActorSchema = z.object({
   staffRole: AdminRoleSchema.nullable(),
   isStaffActive: z.boolean(),
   mfaRequired: z.boolean(),
+  mfaEnforcementMode: z.enum(["strict", "off"]).optional(),
   permissions: z.array(z.string()),
 });
 
@@ -255,6 +266,7 @@ export interface AuthenticatedActorDto {
   staffRole: z.infer<typeof AdminRoleSchema> | null;
   isStaffActive: boolean;
   mfaRequired: boolean;
+  mfaEnforcementMode?: "strict" | "off";
   permissions: PermissionKey[];
 }
 

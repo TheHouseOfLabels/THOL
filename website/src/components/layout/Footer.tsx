@@ -9,7 +9,13 @@ import { useMarket } from "@/context/MarketContext";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { MarketSwitcher } from "@/components/navigation/MarketSwitcher";
 
-function PaymentBadge({ method }: { method: string }) {
+function PaymentBadge({
+  method,
+  isIndia,
+}: {
+  method: string;
+  isIndia: boolean;
+}) {
   const key = method.toLowerCase();
   if (key === "upi") {
     return (
@@ -46,14 +52,16 @@ function PaymentBadge({ method }: { method: string }) {
           </svg>
           <span className="text-[9px] font-semibold text-canvas/80">MC</span>
         </span>
-        <span
-          aria-label="RuPay"
-          className="inline-flex h-6 items-center rounded-[3px] border border-white/20 bg-white/5 px-2"
-        >
-          <svg viewBox="0 0 38 12" className="h-2.5 w-auto fill-current text-canvas/85" aria-hidden="true">
-            <text x="0" y="10" fontSize="9.5" fontStyle="italic" fontWeight="700" fontFamily="system-ui, sans-serif">RuPay</text>
-          </svg>
-        </span>
+        {isIndia && (
+          <span
+            aria-label="RuPay"
+            className="inline-flex h-6 items-center rounded-[3px] border border-white/20 bg-white/5 px-2"
+          >
+            <svg viewBox="0 0 38 12" className="h-2.5 w-auto fill-current text-canvas/85" aria-hidden="true">
+              <text x="0" y="10" fontSize="9.5" fontStyle="italic" fontWeight="700" fontFamily="system-ui, sans-serif">RuPay</text>
+            </svg>
+          </span>
+        )}
       </>
     );
   }
@@ -309,7 +317,11 @@ export function Footer() {
             aria-label="Accepted payment methods"
           >
             {paymentMethods.map((method) => (
-              <PaymentBadge key={method} method={method} />
+              <PaymentBadge
+                key={method}
+                method={method}
+                isIndia={activeMarket.countryCode === "IN"}
+              />
             ))}
           </div>
         </div>

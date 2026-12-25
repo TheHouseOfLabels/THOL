@@ -3,7 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool, type PoolClient } from "pg";
 import type { BackendEnv } from "../config/env.schema";
-import { resolvePgSslConfig } from "./migrate";
+import { resolvePgSslConfig, stripPgSslParams } from "./migrate";
 import * as schema from "./schema";
 
 export type DrizzleDb = NodePgDatabase<typeof schema>;
@@ -19,7 +19,7 @@ export class DatabaseService implements OnModuleDestroy {
     const maxPool = this.configService.get("DB_POOL_MAX", { infer: true });
 
     this.pool = new Pool({
-      connectionString: databaseUrl,
+      connectionString: stripPgSslParams(databaseUrl),
       max: nodeEnv === "test" ? 5 : maxPool,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,

@@ -34,6 +34,7 @@ import { checkIndianPincode, formatMoney } from "@/lib/format";
 import {
   createStockAlertApi,
   fetchStoreDeliveryPolicy,
+  getEffectiveVariantDisplayPrice,
 } from "@/lib/store-catalog-api";
 import { BRAND_INFO } from "@/lib/tokens";
 import { CatalogImage } from "@/components/ui/CatalogImage";
@@ -95,6 +96,11 @@ export function ProductDetailClient({
   const lightboxRef = useRef<HTMLDialogElement>(null);
   const swipeStartXRef = useRef<number | null>(null);
   const swipeMovedRef = useRef(false);
+  const savedPincodeRef = useRef(savedPincode);
+
+  useEffect(() => {
+    savedPincodeRef.current = savedPincode;
+  }, [savedPincode]);
 
   const handleGalleryTouchStart = (e: React.TouchEvent) => {
     swipeStartXRef.current = e.touches[0]?.clientX ?? null;
@@ -133,12 +139,12 @@ export function ProductDetailClient({
     void fetchStoreDeliveryPolicy().then((pol) => {
       if (cancelled || !pol) return;
       setDeliveryPolicy(pol);
-      setPinResult(checkIndianPincode(savedPincode, pol));
+      setPinResult(checkIndianPincode(savedPincodeRef.current, pol));
     });
     return () => {
       cancelled = true;
     };
-  }, [savedPincode]);
+  }, []);
 
   useEffect(() => {
     const dialog = lightboxRef.current;
@@ -169,12 +175,17 @@ export function ProductDetailClient({
   const selectedPurchasable =
     availableInMarket &&
     (selectedVariantObj ? selectedVariantObj.purchasable : product.inStock);
-  const effectiveDisplayPrice =
-    !isInternationalProduct &&
-    selectedVariantObj?.priceOverridePaise !== null &&
-    selectedVariantObj?.priceOverridePaise !== undefined
-      ? Math.round(selectedVariantObj.priceOverridePaise) / 100
-      : product.price;
+  const effectiveDisplayPrice = getEffectiveVariantDisplayPrice(
+    product,
+    selectedVariantObj,
+    isInternationalProduct,
+  );
+  const customTailoringSurchargeMinor =
+    (!isInternationalProduct || product.marketCode !== "IN") &&
+    product.customTailoringSurchargePaise &&
+    product.customTailoringSurchargePaise > 0
+      ? product.customTailoringSurchargePaise
+      : 0;
   const formattedDisplayPrice = formatMoney(
     effectiveDisplayPrice,
     effectiveCurrency,
@@ -204,7 +215,7 @@ export function ProductDetailClient({
     product.reviewCount > 0 &&
     typeof product.ratingAvg === "number";
 
-  const recentProducts = recentlyViewed
+  const recentProducts = Array.from(new Set(recentlyViewed))
     .filter((id) => id !== product.id)
     .map((id) => relatedProducts.find((p) => p.id === id))
     .filter((p): p is Product => Boolean(p))
@@ -230,7 +241,13 @@ export function ProductDetailClient({
       }
       await navigator.clipboard.writeText(shareUrl);
       pushToast("Link Copied", "Product URL copied to clipboard.", "success");
-    } catch {
+    } catch (err) {
+      if (
+        (err instanceof DOMException && err.name === "AbortError") ||
+        (err instanceof Error && err.name === "AbortError")
+      ) {
+        return;
+      }
       if (shareUrl && navigator.clipboard) {
         await navigator.clipboard.writeText(shareUrl).catch(() => {});
         pushToast("Link Copied", "Product URL copied to clipboard.", "success");
@@ -299,10 +316,14 @@ export function ProductDetailClient({
         </Link>
         <ChevronRight className="h-3 w-3" />
         <Link
-          href={`/collections/${product.primaryCategory}`}
+          href={
+            product.primaryCategory
+              ? `/collections/${product.primaryCategory}`
+              : "/collections"
+          }
           className="capitalize hover:text-ink"
         >
-          {product.categoryLabels[0] || product.primaryCategory}
+          {product.categoryLabels[0] || product.primaryCategory || "Collections"}
         </Link>
         <ChevronRight className="h-3 w-3" />
         <span className="truncate font-medium text-ink">{product.name}</span>
@@ -594,7 +615,11 @@ export function ProductDetailClient({
                     key={sz}
                     type="button"
                     disabled={!availableInMarket}
-                    onClick={() => setSelectedSize(sz)}
+                    onClick={() => {
+                      setSelectedSize(sz);
+                      setAlertMessage(null);
+                      setAlertError(null);
+                    }}
                     aria-pressed={selectedSize === sz}
                     className={`min-h-[42px] min-w-[48px] rounded-md border px-3.5 py-2 text-xs font-semibold transition ${
                       selectedSize === sz
@@ -624,7 +649,36 @@ export function ProductDetailClient({
             ) : null}
 
             {selectedSize === "Custom Tailoring" && (
-              <div className="mt-3 rounded-md border border-hairline bg-champagne/60 p-3.5">
+              <div className="mt-3 space-y-2 rounded-md border border-hairline bg-champagne/60 p-3.5">
+                {(customTailoringSurchargeMinor > 0 ||
+                  (product.customTailoringLeadDays ?? 0) > 0) && (
+                  <p className="text-xs font-medium text-gold">
+                    {customTailoringSurchargeMinor > 0 && (
+                      <span>
+                        Includes{" "}
+                        {formatMoneyMinor(
+                          customTailoringSurchargeMinor,
+                          effectiveCurrency,
+                          effectiveLocale,
+                          effectiveMinorUnit,
+                          { trimZeroDecimals: true },
+                        )}{" "}
+                        custom tailoring surcharge
+                      </span>
+                    )}
+                    {customTailoringSurchargeMinor > 0 &&
+                    (product.customTailoringLeadDays ?? 0) > 0
+                      ? " · "
+                      : null}
+                    {(product.customTailoringLeadDays ?? 0) > 0 && (
+                      <span>
+                        +{product.customTailoringLeadDays} day
+                        {product.customTailoringLeadDays === 1 ? "" : "s"} lead
+                        time
+                      </span>
+                    )}
+                  </p>
+                )}
                 <label
                   htmlFor="pdp-custom-measurements"
                   className="block text-xs font-semibold text-ink"
@@ -998,7 +1052,11 @@ export function ProductDetailClient({
             Similar Products
           </h2>
           <Link
-            href={`/collections/${product.primaryCategory}`}
+            href={
+              product.primaryCategory
+                ? `/collections/${product.primaryCategory}`
+                : "/collections"
+            }
             className="text-xs font-semibold text-gold hover:underline"
           >
             View All
