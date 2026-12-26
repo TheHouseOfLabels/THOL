@@ -51,7 +51,7 @@ interface LiveCouponDraft {
 
 export function MarketingView() {
   const { pushToast } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const { actor, hasPermission, onSignedOut, refreshSession } = useStaffBackendSession();
 
   const isLiveMode = Boolean(actor);
   const canView = isLiveMode ? hasPermission("marketing", "view") : true;
@@ -113,7 +113,7 @@ export function MarketingView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Marketing & Promotions" />
       </div>
@@ -258,6 +258,17 @@ export function MarketingView() {
               .map((c) => c.trim().toUpperCase())
               .filter((c) => /^[A-Z]{2}$/.test(c))
           : [];
+      if (
+        liveDraft.marketScope === "selected" &&
+        allowedCountryCodes.length === 0
+      ) {
+        pushToast(
+          "Select at least one country",
+          "Enter one or more valid 2-letter ISO country codes (e.g. US, CA) or switch Market Scope to All Markets.",
+          "danger",
+        );
+        return;
+      }
       const minOrderPaise = majorToMinor(parsedMinOrder, couponMinorUnit);
       const maxDiscountPaise =
         parsedMaxDiscount !== null
@@ -323,7 +334,7 @@ export function MarketingView() {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
 
       <PageHeader
@@ -592,13 +603,14 @@ export function MarketingView() {
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
         >
-          <div className="w-full max-w-md rounded-xl border border-hairline bg-surface p-5 shadow-2xl">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-xl border border-hairline bg-surface p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-hairline pb-3">
               <h2 className="text-sm font-semibold">
                 {liveDraft.id ? `Edit ${liveDraft.code}` : "Create Coupon"}
               </h2>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={() => setLiveDraft(null)}
                 className="rounded p-1 hover:bg-subtle"
               >
@@ -753,7 +765,7 @@ export function MarketingView() {
                 />
               </div>
               {liveDraft.marketScope === "selected" && (
-                <div className="sm:col-span-2">
+                <div className="col-span-2">
                   <label className="block font-medium">
                     Allowed Country Codes (comma-separated ISO)
                   </label>

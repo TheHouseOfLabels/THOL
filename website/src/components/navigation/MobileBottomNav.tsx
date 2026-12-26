@@ -13,6 +13,7 @@ const HIDDEN_PREFIXES = [
   "/login",
   "/register",
   "/forgot-password",
+  "/reset-password",
 ];
 
 export function MobileBottomNav() {

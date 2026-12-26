@@ -96,8 +96,8 @@ export default async function ReturnPolicyPage() {
       title="Return & Refund Policy"
       subtitle={subtitle}
     >
-      <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-2xl text-ink">
+      <section className="space-y-3 rounded-lg border border-hairline bg-surface p-6">
+        <h2 className="font-sans text-xl font-semibold tracking-tight text-ink">
           {ctx.returnWindowDays === 0
             ? "Final Sale Policy"
             : ctx.returnWindowDays !== null
@@ -132,8 +132,8 @@ export default async function ReturnPolicyPage() {
         )}
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-2xl text-ink">How to Initiate a Return</h2>
+      <section className="space-y-3 rounded-lg border border-hairline bg-surface p-6">
+        <h2 className="font-sans text-xl font-semibold tracking-tight text-ink">How to Initiate a Return</h2>
         <p>
           {dayLabel
             ? `Please reach out to our customer service team within the ${dayLabel} window with your order reference number:`

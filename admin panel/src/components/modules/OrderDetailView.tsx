@@ -50,11 +50,17 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { RoleRestrictedNotice } from "@/components/ui/RoleRestrictedNotice";
 
 const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function OrderDetailView({ orderId }: { orderId: string }) {
   const { pushToast } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const {
+    actor,
+    hasPermission,
+    refreshSession,
+    onSignedOut,
+    refreshOperationalCounts,
+  } = useStaffBackendSession();
 
   const isLiveMode = Boolean(actor && UUID_REGEX.test(orderId));
   const canView = actor ? hasPermission("orders", "view") : true;
@@ -152,7 +158,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Order Details" />
       </div>
@@ -167,7 +173,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           <StaffApiSessionBanner
             actor={actor}
             onAuthenticated={() => void refreshSession()}
-            onSignedOut={() => void refreshSession()}
+            onSignedOut={onSignedOut}
           />
           <div className="rounded-xl border border-hairline bg-surface p-10 text-center text-xs text-ink-secondary">
             Loading order snapshots and payment status...
@@ -182,7 +188,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           <StaffApiSessionBanner
             actor={actor}
             onAuthenticated={() => void refreshSession()}
-            onSignedOut={() => void refreshSession()}
+            onSignedOut={onSignedOut}
           />
           <div className="mx-auto my-12 max-w-lg rounded-xl border border-hairline bg-surface p-7 text-center">
             <h1 className="text-lg font-semibold text-ink">
@@ -212,6 +218,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
       try {
         const updated = await transitionAdminOrderApi(liveOrder.id, patch);
         setLiveOrder(updated);
+        void refreshOperationalCounts();
         pushToast("Order Updated", successMsg, "success");
       } catch (err) {
         pushToast(
@@ -413,6 +420,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         });
         setLiveOrder(updated);
         setRtoOpen(false);
+        void refreshOperationalCounts();
         pushToast(
           "RTO Closeout Complete",
           rtoRestockItems
@@ -436,7 +444,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
 
         <PageHeader
@@ -1022,7 +1030,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                   />
                   <button
                     type="button"
-                    disabled={mutating}
+                    disabled={mutating || !noteInput.trim()}
                     onClick={() => void handleAddNote()}
                     className="inline-flex h-9 items-center gap-1 rounded-lg bg-obsidian px-3.5 text-xs font-semibold text-white disabled:opacity-50"
                   >
@@ -1169,6 +1177,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                 <button
                   type="button"
                   onClick={() => setShipmentInfoOpen(false)}
+                  aria-label="Close"
                   className="rounded p-1 hover:bg-subtle"
                 >
                   <X className="h-4 w-4" />
@@ -1346,9 +1355,17 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                         Billed To: {liveInvoice.customerName}
                       </p>
                       <p className="text-ink-secondary">
-                        {liveInvoice.billingShippingAddress?.line1},{" "}
-                        {liveInvoice.billingShippingAddress?.city} –{" "}
-                        {liveInvoice.billingShippingAddress?.pincode}
+                        {[
+                          [
+                            liveInvoice.billingShippingAddress?.line1,
+                            liveInvoice.billingShippingAddress?.city,
+                          ]
+                            .filter(Boolean)
+                            .join(", "),
+                          liveInvoice.billingShippingAddress?.pincode,
+                        ]
+                          .filter(Boolean)
+                          .join(" – ") || "—"}
                       </p>
                     </div>
                     <div className="text-right">
@@ -1605,6 +1622,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                     setLiveOrder(updated);
                     setConfirmCancel(false);
                     setCancelReason("");
+                    void refreshOperationalCounts();
                     pushToast(
                       "Order Cancelled",
                       `${updated.orderNumber} updated`,
@@ -1682,7 +1700,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
       <div className="mx-auto my-12 max-w-lg rounded-xl border border-hairline bg-surface p-7 text-center">
         <p className="text-xs font-semibold uppercase tracking-wider text-gold">

@@ -35,7 +35,7 @@ export function ShowroomCampaign() {
         <div className="space-y-5 lg:col-span-6">
           <div>
             <p className="text-xs font-semibold text-gold">Amritsar Flagship Store</p>
-            <h2 className="mt-1 font-display text-3xl leading-tight font-normal text-ink sm:text-4xl">
+            <h2 className="mt-1 font-sans text-2xl leading-tight font-semibold tracking-tight text-ink sm:text-3xl">
               Visit Our Showroom or Book Custom Fittings
             </h2>
             <p className="mt-2 max-w-lg text-sm leading-relaxed text-ink-secondary">

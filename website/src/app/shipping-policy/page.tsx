@@ -44,8 +44,8 @@ export default function ShippingPolicyPage() {
       title="Shipping Policy"
       subtitle="Every order from The House Of Labels is dispatched with insured logistics and a dedicated tracking identifier."
     >
-      <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-2xl text-ink">Order Dispatch &amp; Tracking</h2>
+      <section className="space-y-3 rounded-lg border border-hairline bg-surface p-6">
+        <h2 className="font-sans text-xl font-semibold tracking-tight text-ink">Order Dispatch &amp; Tracking</h2>
         <p>
           All confirmed orders are shipped with a unique courier tracking number shared via email and accessible anytime through our{" "}
           <Link href="/track-order" className="font-semibold text-ink underline underline-offset-4">
@@ -61,15 +61,15 @@ export default function ShippingPolicyPage() {
         </p>
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-2xl text-ink">Custom Tailoring &amp; Made-to-Order Pieces</h2>
+      <section className="space-y-3 rounded-lg border border-hairline bg-surface p-6">
+        <h2 className="font-sans text-xl font-semibold tracking-tight text-ink">Custom Tailoring &amp; Made-to-Order Pieces</h2>
         <p>
           Garments requested with <strong>Custom Tailoring</strong> or made-to-measure specifications undergo dedicated pattern-cutting and finishing at our Amritsar atelier before quality inspection and dispatch.
         </p>
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-hairline bg-champagne/60 p-6 text-sm">
-        <h2 className="font-display text-2xl text-ink">Questions About Your Shipment</h2>
+      <section className="space-y-3 rounded-lg border border-hairline bg-champagne/60 p-6 text-sm">
+        <h2 className="font-sans text-xl font-semibold tracking-tight text-ink">Questions About Your Shipment</h2>
         <p>
           Contact our support team at{" "}
           <a href={`mailto:${BRAND_INFO.email}`} className="font-semibold text-ink underline">

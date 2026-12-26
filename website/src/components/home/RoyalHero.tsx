@@ -158,7 +158,7 @@ export function RoyalHero({
         <div className="relative bg-obsidian px-4 py-4 sm:pointer-events-none sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-transparent sm:px-8 sm:py-8 lg:px-10 lg:py-10">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="pointer-events-auto max-w-xl">
-              <h1 className="font-display text-[clamp(1.85rem,6.5vw,3.25rem)] leading-[1.06] font-normal text-canvas text-balance">
+              <h1 className="font-sans text-[clamp(1.8rem,6vw,3.1rem)] leading-[1.08] font-bold tracking-tight text-canvas text-balance">
                 {active.headline}
               </h1>
 
@@ -185,7 +185,7 @@ export function RoyalHero({
 
             {/* Minimal Dot Indicators + WCAG Pause/Next Controls */}
             <div className="pointer-events-auto flex items-center justify-between gap-4 sm:justify-end">
-              <div className="flex items-center gap-1.5" role="tablist" aria-label="Campaign slides">
+              <div className="flex items-center gap-3" role="tablist" aria-label="Campaign slides">
                 {slides.map((slide, idx) => (
                   <button
                     key={slide.id}
@@ -197,7 +197,7 @@ export function RoyalHero({
                       setIsPaused(true);
                       setSlideIdx(idx);
                     }}
-                    className={`h-1.5 rounded-full transition-all ${
+                    className={`relative h-1.5 rounded-full transition-all after:absolute after:-inset-x-2 after:-inset-y-5 after:content-[''] ${
                       idx === slideIdx
                         ? "w-6 bg-gold-light"
                         : "w-2 bg-canvas/40 hover:bg-canvas/70"

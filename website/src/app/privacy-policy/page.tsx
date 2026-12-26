@@ -43,22 +43,22 @@ export default function PrivacyPolicyPage() {
       title="Privacy Policy"
       subtitle="How The House Of Labels handles account details, order information, cookies, and privacy requests."
     >
-      <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-2xl text-ink">1. Information Collected During Shopping</h2>
+      <section className="space-y-3 rounded-lg border border-hairline bg-surface p-6">
+        <h2 className="font-sans text-xl font-semibold tracking-tight text-ink">1. Information Collected During Shopping</h2>
         <p>
           When you browse, sign in, or place an order on The House Of Labels, we process contact details, delivery addresses, shopping bag and wishlist selections, custom tailoring notes, and order records solely to fulfill orders, coordinate tailoring, provide customer support, and send dispatch tracking updates.
         </p>
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-2xl text-ink">2. Browser Storage &amp; Session Cookies</h2>
+      <section className="space-y-3 rounded-lg border border-hairline bg-surface p-6">
+        <h2 className="font-sans text-xl font-semibold tracking-tight text-ink">2. Browser Storage &amp; Session Cookies</h2>
         <p>
           Your browser&rsquo;s local storage stores non-personal storefront preferences such as recently viewed pieces, recent searches, and pincode lookup convenience. Customer authentication tokens are held in session storage, and storefront cookies are used for regional market selection, cart and wishlist session continuity, and dismissing announcement dialogs.
         </p>
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-2xl text-ink">3. Privacy Inquiries &amp; Account Requests</h2>
+      <section className="space-y-3 rounded-lg border border-hairline bg-surface p-6">
+        <h2 className="font-sans text-xl font-semibold tracking-tight text-ink">3. Privacy Inquiries &amp; Account Requests</h2>
         <p>
           Signed-in customers can review profile details and submit data export or account deletion requests from their account page. For any other privacy question, contact{" "}
           <a href={`mailto:${BRAND_INFO.email}`} className="font-semibold text-ink underline">

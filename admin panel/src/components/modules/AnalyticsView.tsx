@@ -38,7 +38,7 @@ type ReportTab = "sales" | "products" | "variants" | "customers" | "inventory" |
 
 export function AnalyticsView() {
   const { pushToast } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const { actor, hasPermission, onSignedOut, refreshSession } = useStaffBackendSession();
 
   const isLiveMode = Boolean(actor);
   const canView = isLiveMode ? hasPermission("analytics", "view") : true;
@@ -104,7 +104,7 @@ export function AnalyticsView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Analytics & Reports" />
       </div>
@@ -116,7 +116,7 @@ export function AnalyticsView() {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
 
       <PageHeader
@@ -315,6 +315,13 @@ export function AnalyticsView() {
                         fill="#E8E5E1"
                         name={`Captured Revenue (${currencyCode})`}
                       />
+                      <Area
+                        type="monotone"
+                        dataKey="refunds"
+                        stroke="#9F1239"
+                        fill="#FEE2E2"
+                        name={`Refunds (${currencyCode})`}
+                      />
                     </AreaChart>
                   </ResponsiveContainer>
                 </ClientChartFrame>
@@ -361,70 +368,74 @@ export function AnalyticsView() {
               )}
 
               <div className="overflow-hidden rounded-xl border border-hairline bg-surface">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-hairline bg-subtle text-[11px] uppercase text-ink-muted">
-                    <tr>
-                      <th className="px-4 py-2.5">SKU Base</th>
-                      <th className="px-4 py-2.5">Product</th>
-                      <th className="px-4 py-2.5">Category</th>
-                      <th className="px-4 py-2.5">Units Sold</th>
-                      <th className="px-4 py-2.5">Gross Revenue</th>
-                      <th className="px-4 py-2.5">Avail / Resv</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {productRows.map((p) => (
-                      <tr key={p.productId}>
-                        <td className="px-4 py-2.5 font-mono text-[11px]">{p.skuBase}</td>
-                        <td className="px-4 py-2.5 font-medium">{p.productName}</td>
-                        <td className="px-4 py-2.5 text-ink-secondary">{p.categoryName}</td>
-                        <td className="px-4 py-2.5">{p.unitsSold}</td>
-                        <td className="px-4 py-2.5 font-semibold">
-                          {formatMoney(p.grossRevenuePaise, currencyCode)}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          {p.availableStock} / {p.reservedStock}
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-hairline bg-subtle text-[11px] uppercase text-ink-muted">
+                      <tr>
+                        <th className="px-4 py-2.5">SKU Base</th>
+                        <th className="px-4 py-2.5">Product</th>
+                        <th className="px-4 py-2.5">Category</th>
+                        <th className="px-4 py-2.5">Units Sold</th>
+                        <th className="px-4 py-2.5">Gross Revenue</th>
+                        <th className="px-4 py-2.5">Avail / Resv</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {productRows.map((p) => (
+                        <tr key={p.productId}>
+                          <td className="px-4 py-2.5 font-mono text-[11px]">{p.skuBase}</td>
+                          <td className="px-4 py-2.5 font-medium">{p.productName}</td>
+                          <td className="px-4 py-2.5 text-ink-secondary">{p.categoryName}</td>
+                          <td className="px-4 py-2.5">{p.unitsSold}</td>
+                          <td className="px-4 py-2.5 font-semibold">
+                            {formatMoney(p.grossRevenuePaise, currencyCode)}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            {p.availableStock} / {p.reservedStock}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
 
           {tab === "variants" && (
             <div className="overflow-hidden rounded-xl border border-hairline bg-surface">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-hairline bg-subtle text-[11px] uppercase text-ink-muted">
-                  <tr>
-                    <th className="px-4 py-2.5">SKU</th>
-                    <th className="px-4 py-2.5">Product</th>
-                    <th className="px-4 py-2.5">Size / Colour</th>
-                    <th className="px-4 py-2.5">Units Sold</th>
-                    <th className="px-4 py-2.5">Gross Revenue</th>
-                    <th className="px-4 py-2.5">Avail / Resv</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  {variantRows.map((v) => (
-                    <tr key={v.variantId}>
-                      <td className="px-4 py-2.5 font-mono text-[11px]">{v.sku}</td>
-                      <td className="px-4 py-2.5">{v.productName}</td>
-                      <td className="px-4 py-2.5 text-ink-secondary">
-                        {v.size} / {v.color}
-                      </td>
-                      <td className="px-4 py-2.5">{v.unitsSold}</td>
-                      <td className="px-4 py-2.5 font-semibold">
-                        {formatMoney(v.grossRevenuePaise, currencyCode)}
-                      </td>
-                      <td className="px-4 py-2.5">
-                        {v.availableStock} / {v.reservedStock}
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-hairline bg-subtle text-[11px] uppercase text-ink-muted">
+                    <tr>
+                      <th className="px-4 py-2.5">SKU</th>
+                      <th className="px-4 py-2.5">Product</th>
+                      <th className="px-4 py-2.5">Size / Colour</th>
+                      <th className="px-4 py-2.5">Units Sold</th>
+                      <th className="px-4 py-2.5">Gross Revenue</th>
+                      <th className="px-4 py-2.5">Avail / Resv</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {variantRows.map((v) => (
+                      <tr key={v.variantId}>
+                        <td className="px-4 py-2.5 font-mono text-[11px]">{v.sku}</td>
+                        <td className="px-4 py-2.5">{v.productName}</td>
+                        <td className="px-4 py-2.5 text-ink-secondary">
+                          {v.size} / {v.color}
+                        </td>
+                        <td className="px-4 py-2.5">{v.unitsSold}</td>
+                        <td className="px-4 py-2.5 font-semibold">
+                          {formatMoney(v.grossRevenuePaise, currencyCode)}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          {v.availableStock} / {v.reservedStock}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
@@ -456,28 +467,30 @@ export function AnalyticsView() {
                 <KpiCard label="Unverified SKUs" value={String(dash.inventory.unverifiedVariantsCount)} />
               </div>
               <div className="overflow-hidden rounded-xl border border-hairline bg-surface">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-hairline bg-subtle text-[11px] uppercase text-ink-muted">
-                    <tr>
-                      <th className="px-4 py-2.5">SKU</th>
-                      <th className="px-4 py-2.5">Movement</th>
-                      <th className="px-4 py-2.5">Delta</th>
-                      <th className="px-4 py-2.5">Resulting On-Hand</th>
-                      <th className="px-4 py-2.5">Reason</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {dash.inventory.recentMovements.map((m) => (
-                      <tr key={m.id}>
-                        <td className="px-4 py-2.5 font-mono text-[11px]">{m.sku}</td>
-                        <td className="px-4 py-2.5">{m.movementType}</td>
-                        <td className="px-4 py-2.5">{m.quantityDelta}</td>
-                        <td className="px-4 py-2.5">{m.resultingOnHand}</td>
-                        <td className="px-4 py-2.5 text-ink-secondary">{m.reason}</td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-hairline bg-subtle text-[11px] uppercase text-ink-muted">
+                      <tr>
+                        <th className="px-4 py-2.5">SKU</th>
+                        <th className="px-4 py-2.5">Movement</th>
+                        <th className="px-4 py-2.5">Delta</th>
+                        <th className="px-4 py-2.5">Resulting On-Hand</th>
+                        <th className="px-4 py-2.5">Reason</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {dash.inventory.recentMovements.map((m) => (
+                        <tr key={m.id}>
+                          <td className="px-4 py-2.5 font-mono text-[11px]">{m.sku}</td>
+                          <td className="px-4 py-2.5">{m.movementType}</td>
+                          <td className="px-4 py-2.5">{m.quantityDelta}</td>
+                          <td className="px-4 py-2.5">{m.resultingOnHand}</td>
+                          <td className="px-4 py-2.5 text-ink-secondary">{m.reason}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}

@@ -75,10 +75,11 @@ const SECTION_TYPES: CmsSectionType[] = [
 
 export function CmsView() {
   const { pushToast } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const { actor, hasPermission, onSignedOut, refreshSession } = useStaffBackendSession();
 
   const isLiveMode = Boolean(actor);
   const canView = isLiveMode ? hasPermission("cms", "view") : true;
+  const canCreate = isLiveMode && hasPermission("cms", "create");
   const canEdit = isLiveMode && hasPermission("cms", "edit");
   const canPublish = isLiveMode && hasPermission("cms", "publish");
 
@@ -89,6 +90,8 @@ export function CmsView() {
   const [history, setHistory] = useState<CmsPublishHistoryDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savingPage, setSavingPage] = useState(false);
+  const [savingSection, setSavingSection] = useState(false);
 
   const [newPageOpen, setNewPageOpen] = useState(false);
   const [newPageSlug, setNewPageSlug] = useState("");
@@ -263,7 +266,7 @@ export function CmsView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Website CMS Builder" />
       </div>
@@ -322,7 +325,8 @@ export function CmsView() {
 
   const handleCreateSection = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activePage) return;
+    if (!activePage || savingSection) return;
+    setSavingSection(true);
     try {
       const created = await createAdminCmsSectionApi(activePage.id, {
         sectionKey: newSecKey.trim().toLowerCase(),
@@ -346,6 +350,8 @@ export function CmsView() {
         err instanceof Error ? err.message : undefined,
         "danger",
       );
+    } finally {
+      setSavingSection(false);
     }
   };
 
@@ -393,7 +399,7 @@ export function CmsView() {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
 
       <PageHeader
@@ -528,6 +534,8 @@ export function CmsView() {
                 onChange={(e) => {
                   setSelectedPageId(e.target.value);
                   setSelectedSectionId("");
+                  setPreviewInfo(null);
+                  setScheduleAt("");
                 }}
                 className="h-8 rounded-lg border border-hairline bg-surface px-2.5 text-xs"
               >
@@ -537,7 +545,7 @@ export function CmsView() {
                   </option>
                 ))}
               </select>
-              {canEdit && (
+              {canCreate && (
                 <button
                   type="button"
                   onClick={() => setNewPageOpen((v) => !v)}
@@ -553,8 +561,8 @@ export function CmsView() {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (saving) return;
-                setSaving(true);
+                if (savingPage) return;
+                setSavingPage(true);
                 try {
                   const created = await createAdminCmsPageApi({
                     slug: newPageSlug.trim().toLowerCase(),
@@ -574,31 +582,48 @@ export function CmsView() {
                     "danger",
                   );
                 } finally {
-                  setSaving(false);
+                  setSavingPage(false);
                 }
               }}
               className="grid grid-cols-1 gap-2 rounded-xl border border-hairline bg-surface p-4 text-xs sm:grid-cols-4"
             >
               <input
                 required
+                disabled={savingPage}
                 placeholder="slug (e.g. bridal-guide)"
                 value={newPageSlug}
                 onChange={(e) => setNewPageSlug(e.target.value)}
-                className="h-9 rounded-lg border border-hairline bg-subtle px-3"
+                className="h-9 rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
               />
               <input
                 required
+                disabled={savingPage}
                 placeholder="Page Title"
                 value={newPageTitle}
                 onChange={(e) => setNewPageTitle(e.target.value)}
-                className="h-9 rounded-lg border border-hairline bg-subtle px-3 sm:col-span-2"
+                className="h-9 rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60 sm:col-span-2"
               />
-              <button
-                type="submit"
-                className="rounded-lg bg-obsidian px-4 font-semibold text-white"
-              >
-                Create Draft Page
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={savingPage}
+                  className="flex-1 h-9 rounded-lg bg-obsidian px-4 font-semibold text-white disabled:opacity-50"
+                >
+                  {savingPage ? "Creating..." : "Create Draft Page"}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingPage}
+                  onClick={() => {
+                    setNewPageOpen(false);
+                    setNewPageSlug("");
+                    setNewPageTitle("");
+                  }}
+                  className="h-9 rounded-lg border border-hairline bg-surface px-3 font-medium text-ink hover:bg-subtle disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+              </div>
             </form>
           )}
 
@@ -645,17 +670,33 @@ export function CmsView() {
                     </select>
                     <input
                       required
+                      disabled={savingSection}
                       placeholder="Headline / Title"
                       value={newSecTitle}
                       onChange={(e) => setNewSecTitle(e.target.value)}
-                      className="h-8 w-full rounded border border-hairline bg-surface px-2.5"
+                      className="h-8 w-full rounded border border-hairline bg-surface px-2.5 disabled:opacity-60"
                     />
-                    <button
-                      type="submit"
-                      className="w-full rounded bg-obsidian py-1.5 text-[11px] font-semibold text-white"
-                    >
-                      Add Section Block
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="submit"
+                        disabled={savingSection}
+                        className="flex-1 rounded bg-obsidian py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
+                      >
+                        {savingSection ? "Adding..." : "Add Section Block"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingSection}
+                        onClick={() => {
+                          setNewSecOpen(false);
+                          setNewSecKey("");
+                          setNewSecTitle("");
+                        }}
+                        className="rounded border border-hairline bg-surface px-3 py-1.5 text-[11px] font-medium text-ink hover:bg-subtle disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   </form>
                 )}
 
@@ -667,8 +708,17 @@ export function CmsView() {
                   activePage.sections.map((sec, idx) => (
                     <div
                       key={sec.id}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setSelectedSectionId(sec.id)}
-                      className={`cursor-pointer rounded-lg border p-3 text-xs transition ${
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedSectionId(sec.id);
+                        }
+                      }}
+                      className={`cursor-pointer rounded-lg border p-3 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-obsidian/40 ${
                         activeSection?.id === sec.id
                           ? "border-obsidian bg-subtle"
                           : "border-hairline hover:bg-subtle/60"
@@ -1092,7 +1142,8 @@ export function CmsView() {
 
           {tab === "history" && (
             <div className="rounded-xl border border-hairline bg-surface p-4 text-xs">
-              <table className="w-full text-left">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
                 <thead className="border-b border-hairline text-[11px] uppercase text-ink-muted">
                   <tr>
                     <th className="py-2">Version</th>
@@ -1126,6 +1177,7 @@ export function CmsView() {
                   )}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
         </>

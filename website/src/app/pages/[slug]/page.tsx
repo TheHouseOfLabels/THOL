@@ -83,9 +83,9 @@ export default async function DynamicCmsPage({
           return (
             <section
               key={sec.id}
-              className="rounded-2xl border border-hairline bg-white p-6 md:p-8"
+              className="rounded-lg border border-hairline bg-white p-6 md:p-8"
             >
-              <h2 className="font-display text-2xl text-obsidian">{sec.title}</h2>
+              <h2 className="font-sans text-xl font-semibold tracking-tight text-obsidian">{sec.title}</h2>
               {sec.subtitle && (
                 <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
                   {sec.subtitle}
@@ -95,7 +95,7 @@ export default async function DynamicCmsPage({
                 isSafeRelativePath(safeCtaUrl) ? (
                   <Link
                     href={safeCtaUrl}
-                    className="mt-4 inline-flex rounded-full bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-wider text-canvas"
+                    className="mt-4 inline-flex rounded-md bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
                   >
                     {sec.ctaLabel}
                   </Link>
@@ -107,7 +107,7 @@ export default async function DynamicCmsPage({
                         ? "noopener noreferrer"
                         : undefined
                     }
-                    className="mt-4 inline-flex rounded-full bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-wider text-canvas"
+                    className="mt-4 inline-flex rounded-md bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
                   >
                     {sec.ctaLabel}
                   </a>

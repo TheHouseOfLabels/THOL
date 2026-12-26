@@ -154,6 +154,7 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentOption>("UPI / QR");
   const [customerNotes, setCustomerNotes] = useState("");
   const [promoCodeInput, setPromoCodeInput] = useState("");
+  const [applyingPromo, setApplyingPromo] = useState(false);
   const [promoMsg, setPromoMsg] = useState<string | null>(null);
 
   const [quote, setQuote] = useState<CheckoutQuoteDto | null>(null);
@@ -246,6 +247,7 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const submitErrorRef = useRef<HTMLDivElement>(null);
 
   const touchedFieldsRef = useRef<Set<string>>(new Set());
   const markTouched = (field: string) => {
@@ -257,6 +259,8 @@ export default function CheckoutPage() {
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [paymentFeedback, setPaymentFeedback] = useState<string | null>(null);
   const [invoiceModal, setInvoiceModal] = useState<OrderInvoiceDto | null>(null);
+  const [loadingInvoice, setLoadingInvoice] = useState(false);
+  const invoiceDialogRef = useRef<HTMLDialogElement>(null);
 
   // Hydrate untouched checkout fields when profile, addresses, or activeMarket resolve asynchronously
   useEffect(() => {
@@ -319,13 +323,22 @@ export default function CheckoutPage() {
   }, [addresses, activeMarket.countryCode, isLoggedIn, profile.email, profile.name, profile.phone]);
 
   useEffect(() => {
-    if (!invoiceModal) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setInvoiceModal(null);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [invoiceModal]);
+    const dialog = invoiceDialogRef.current;
+    if (!dialog) return;
+    if (invoiceModal && !dialog.open) {
+      dialog.showModal();
+    } else if (!invoiceModal && dialog.open) {
+      dialog.close();
+    }
+  }, [invoiceModal, submissionResult]);
+
+  useEffect(() => {
+    if (!submitError) return;
+    submitErrorRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [submitError]);
 
   const attemptIdemKeyRef = useRef<string>("");
   const resetIdempotencyKey = () => {
@@ -738,8 +751,21 @@ export default function CheckoutPage() {
     });
   };
 
+  const handleApplyPromo = async () => {
+    if (applyingPromo) return;
+    setApplyingPromo(true);
+    try {
+      const res = await applyCoupon(promoCodeInput);
+      setPromoMsg(res.message);
+      if (res.ok) setPromoCodeInput("");
+    } finally {
+      setApplyingPromo(false);
+    }
+  };
+
   const handleOpenInvoice = async () => {
-    if (!submissionResult) return;
+    if (!submissionResult || loadingInvoice) return;
+    setLoadingInvoice(true);
     try {
       const inv = await fetchStoreOrderInvoiceApi(
         submissionResult.order.orderNumber,
@@ -750,6 +776,8 @@ export default function CheckoutPage() {
       setPaymentFeedback(
         err instanceof Error ? err.message : "Unable to load invoice",
       );
+    } finally {
+      setLoadingInvoice(false);
     }
   };
 
@@ -784,7 +812,7 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          <div className="mt-6 grid gap-4 rounded-2xl border border-hairline bg-canvas p-5 text-sm sm:grid-cols-4">
+          <div className="mt-6 grid gap-4 rounded-lg border border-hairline bg-canvas p-5 text-sm sm:grid-cols-4">
             <div>
               <p className="text-xs text-ink-muted">Order Reference</p>
               <p className="mt-0.5 break-all font-mono font-semibold text-ink">
@@ -816,7 +844,7 @@ export default function CheckoutPage() {
           </div>
 
           {awaitingOnline && gatewaySession.provider === "sandbox" && (
-            <div className="mt-6 space-y-3 rounded-2xl border border-gold/40 bg-champagne/40 p-5 text-xs">
+            <div className="mt-6 space-y-3 rounded-lg border border-gold/40 bg-champagne/40 p-5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
                   <ShieldCheck className="h-4 w-4 text-gold" />
@@ -834,7 +862,7 @@ export default function CheckoutPage() {
                   type="button"
                   disabled={paymentProcessing}
                   onClick={() => void handleSandboxOutcome("capture")}
-                  className="rounded-full bg-obsidian px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-50"
+                  className="rounded-md bg-obsidian px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft disabled:opacity-50"
                 >
                   {paymentProcessing
                     ? "Verifying Signature..."
@@ -844,7 +872,7 @@ export default function CheckoutPage() {
                   type="button"
                   disabled={paymentProcessing}
                   onClick={() => void handleSandboxOutcome("fail")}
-                  className="rounded-full border border-garnet/40 px-4 py-2 text-xs font-semibold text-garnet hover:bg-garnet hover:text-canvas disabled:opacity-50"
+                  className="rounded-md border border-garnet/40 px-4 py-2 text-xs font-semibold text-garnet hover:bg-garnet hover:text-canvas disabled:opacity-50"
                 >
                   Simulate Decline
                 </button>
@@ -853,7 +881,7 @@ export default function CheckoutPage() {
                     type="button"
                     disabled={paymentProcessing}
                     onClick={() => void handleRetryPayment()}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     Retry New Attempt
@@ -866,7 +894,7 @@ export default function CheckoutPage() {
           {awaitingOnline &&
             (gatewaySession.provider === "razorpay" ||
               gatewaySession.provider === "cashfree") && (
-            <div className="mt-6 space-y-3 rounded-2xl border border-gold/40 bg-champagne/40 p-5 text-xs">
+            <div className="mt-6 space-y-3 rounded-lg border border-gold/40 bg-champagne/40 p-5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
                   <ShieldCheck className="h-4 w-4 text-gold" />
@@ -886,7 +914,7 @@ export default function CheckoutPage() {
                   type="button"
                   disabled={paymentProcessing}
                   onClick={() => void handleLaunchLivePayment()}
-                  className="rounded-full bg-obsidian px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-50"
+                  className="rounded-md bg-obsidian px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft disabled:opacity-50"
                 >
                   {paymentProcessing ? "Processing Payment..." : "Pay Now"}
                 </button>
@@ -894,7 +922,7 @@ export default function CheckoutPage() {
                   type="button"
                   disabled={paymentProcessing}
                   onClick={() => void handleRefreshOrderStatus()}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian disabled:opacity-50"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Refresh Status
@@ -904,7 +932,7 @@ export default function CheckoutPage() {
                     type="button"
                     disabled={paymentProcessing}
                     onClick={() => void handleRetryPayment()}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-gold/60 bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-gold/60 bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian disabled:opacity-50"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     Retry Payment
@@ -915,19 +943,19 @@ export default function CheckoutPage() {
           )}
 
           {paymentFeedback && (
-            <div className="mt-4 rounded-xl border border-hairline bg-canvas px-4 py-3 text-xs text-ink">
+            <div className="mt-4 rounded-md border border-hairline bg-canvas px-4 py-3 text-xs text-ink">
               {paymentFeedback}
             </div>
           )}
 
           <div className="mt-6 space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-secondary">
               Snapshot Items ({order.items.length})
             </h2>
             {order.items.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center gap-4 rounded-xl border border-hairline p-3"
+                className="flex items-center gap-4 rounded-md border border-hairline p-3"
               >
                 <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded bg-champagne">
                   <CatalogImage
@@ -939,7 +967,7 @@ export default function CheckoutPage() {
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-display text-lg font-medium text-ink">
+                  <p className="font-sans text-base font-semibold tracking-tight text-ink">
                     {item.productName}
                   </p>
                   <p className="text-xs text-ink-secondary">
@@ -968,11 +996,16 @@ export default function CheckoutPage() {
             </Link>
             <button
               type="button"
+              disabled={loadingInvoice}
               onClick={() => void handleOpenInvoice()}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-hairline px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-ink hover:border-obsidian"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-hairline px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-ink hover:border-obsidian disabled:opacity-50"
             >
               <FileText className="h-4 w-4" />
-              {isOrderExport ? "Export Invoice" : "Tax Invoice"}
+              {loadingInvoice
+                ? "Loading..."
+                : isOrderExport
+                  ? "Export Invoice"
+                  : "Tax Invoice"}
             </button>
             <Link
               href="/account"
@@ -983,25 +1016,26 @@ export default function CheckoutPage() {
           </div>
         </div>
 
-        {invoiceModal && (() => {
-          const isExportInvoice =
-            (invoiceModal.currencyCode || "INR").toUpperCase() !== "INR" ||
-            (invoiceModal.marketCode
-              ? invoiceModal.marketCode.toUpperCase() !== "IN"
-              : false);
-          return (
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="checkout-invoice-title"
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-            >
-              <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-hairline bg-surface p-5 text-xs shadow-2xl sm:p-6">
-                <div className="flex items-start justify-between border-b border-hairline pb-4">
+        <dialog
+          ref={invoiceDialogRef}
+          closedby="any"
+          onClose={() => setInvoiceModal(null)}
+          aria-labelledby="checkout-invoice-title"
+          className="m-auto max-h-[88dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-lg border border-hairline bg-surface p-0 text-xs text-ink shadow-2xl"
+        >
+          {invoiceModal && (() => {
+            const isExportInvoice =
+              (invoiceModal.currencyCode || "INR").toUpperCase() !== "INR" ||
+              (invoiceModal.marketCode
+                ? invoiceModal.marketCode.toUpperCase() !== "IN"
+                : false);
+            return (
+              <div className="p-5 sm:p-6">
+                <div className="flex items-start justify-between gap-3 border-b border-hairline pb-4">
                   <div>
                     <p
                       id="checkout-invoice-title"
-                      className="font-display text-xl font-semibold"
+                      className="font-sans text-lg font-semibold tracking-tight text-ink"
                     >
                       {invoiceModal.sellerName}
                     </p>
@@ -1017,7 +1051,7 @@ export default function CheckoutPage() {
                     type="button"
                     aria-label="Close invoice modal"
                     onClick={() => setInvoiceModal(null)}
-                    className="rounded p-1 hover:bg-champagne"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-hairline text-ink hover:bg-champagne"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1128,9 +1162,9 @@ export default function CheckoutPage() {
                   </div>
                 </div>
               </div>
-            </div>
-          );
-        })()}
+            );
+          })()}
+        </dialog>
       </div>
     );
   }
@@ -1138,13 +1172,15 @@ export default function CheckoutPage() {
   if (cart.length === 0) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="font-display text-4xl text-ink">Checkout</h1>
+        <h1 className="font-sans text-3xl font-semibold tracking-tight text-ink">
+          Checkout
+        </h1>
         <p className="mt-2 text-sm text-ink-secondary">
           Add a couture piece to your shopping bag before proceeding to checkout.
         </p>
         <Link
           href="/collections"
-          className="mt-6 inline-flex items-center gap-2 rounded-full bg-obsidian px-6 py-3 text-xs font-semibold uppercase tracking-wider text-canvas"
+          className="mt-6 inline-flex items-center gap-2 rounded-md bg-obsidian px-6 py-3 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
         >
           Browse Collections
           <ArrowRight className="h-3.5 w-3.5" />
@@ -1163,7 +1199,7 @@ export default function CheckoutPage() {
             <Lock className="h-3.5 w-3.5" />
             Secure Checkout
           </p>
-          <h1 className="mt-1 font-sans text-2xl font-semibold text-ink sm:text-3xl">
+          <h1 className="mt-1 font-sans text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             Complete Your Order
           </h1>
         </div>
@@ -1176,7 +1212,11 @@ export default function CheckoutPage() {
       </div>
 
       {submitError && (
-        <div className="mt-5 flex items-start gap-2 rounded-2xl border border-garnet/30 bg-rose-50 px-5 py-3.5 text-xs text-garnet">
+        <div
+          ref={submitErrorRef}
+          role="alert"
+          className="mt-5 flex items-start gap-2 rounded-md border border-garnet/30 bg-rose-50 px-4 py-3 text-xs text-garnet"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{submitError}</span>
         </div>
@@ -1187,10 +1227,10 @@ export default function CheckoutPage() {
         noValidate
         className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]"
       >
-        <div className="min-w-0 space-y-7">
+        <div className="min-w-0 space-y-6">
           {/* Stage 1: Contact Information */}
-          <section className="min-w-0 rounded-2xl border border-hairline bg-surface p-4 sm:p-6">
-            <h2 className="font-display text-2xl font-medium text-ink">
+          <section className="min-w-0 rounded-lg border border-hairline bg-surface p-4 sm:p-6">
+            <h2 className="font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
               1. Contact Information
             </h2>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1212,7 +1252,7 @@ export default function CheckoutPage() {
                   }}
                   onBlur={(e) => validateField("email", e.target.value)}
                   aria-invalid={Boolean(errors.email)}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                  className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
                 {errors.email && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1240,7 +1280,7 @@ export default function CheckoutPage() {
                   }}
                   onBlur={(e) => validateField("phone", e.target.value)}
                   aria-invalid={Boolean(errors.phone)}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                  className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
                 {errors.phone && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1252,9 +1292,9 @@ export default function CheckoutPage() {
           </section>
 
           {/* Stage 2: Delivery Address */}
-          <section className="min-w-0 rounded-2xl border border-hairline bg-surface p-4 sm:p-6">
+          <section className="min-w-0 rounded-lg border border-hairline bg-surface p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-2xl font-medium text-ink">
+              <h2 className="font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
                 2. Delivery Address
               </h2>
               {addresses.length > 0 && (
@@ -1264,7 +1304,7 @@ export default function CheckoutPage() {
                       key={a.id}
                       type="button"
                       onClick={() => selectSavedAddress(a.id)}
-                      className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                      className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${
                         selectedAddressId === a.id
                           ? "border-obsidian bg-obsidian text-canvas"
                           : "border-hairline bg-canvas text-ink hover:border-obsidian"
@@ -1276,8 +1316,34 @@ export default function CheckoutPage() {
                   {selectedAddressId && (
                     <button
                       type="button"
-                      onClick={() => setSelectedAddressId(null)}
-                      className="rounded-full border border-hairline px-3 py-1 text-xs text-ink-secondary hover:text-ink"
+                      onClick={() => {
+                        markTouched("address");
+                        markTouched("fullName");
+                        markTouched("line1");
+                        markTouched("line2");
+                        markTouched("landmark");
+                        markTouched("city");
+                        markTouched("stateName");
+                        markTouched("pincode");
+                        setSelectedAddressId(null);
+                        setFullName("");
+                        setLine1("");
+                        setLine2("");
+                        setLandmark("");
+                        setCity("");
+                        setStateName("");
+                        setPincode("");
+                        setErrors((prev) => {
+                          const next = { ...prev };
+                          delete next.fullName;
+                          delete next.line1;
+                          delete next.city;
+                          delete next.stateName;
+                          delete next.pincode;
+                          return next;
+                        });
+                      }}
+                      className="rounded-md border border-hairline px-3 py-1.5 text-xs text-ink-secondary hover:border-obsidian hover:text-ink"
                     >
                       Enter New Address
                     </button>
@@ -1307,7 +1373,7 @@ export default function CheckoutPage() {
                   }}
                   onBlur={(e) => validateField("fullName", e.target.value)}
                   aria-invalid={Boolean(errors.fullName)}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                  className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
                 {errors.fullName && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1327,7 +1393,7 @@ export default function CheckoutPage() {
                     setSelectedAddressId(null);
                     setAddressType(e.target.value as AddressType);
                   }}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                  className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 >
                   <option value="Home">Home</option>
                   <option value="Work">Work</option>
@@ -1355,7 +1421,7 @@ export default function CheckoutPage() {
                   }}
                   onBlur={(e) => validateField("line1", e.target.value)}
                   aria-invalid={Boolean(errors.line1)}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                  className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
                 {errors.line1 && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1380,7 +1446,7 @@ export default function CheckoutPage() {
                     setSelectedAddressId(null);
                     setLine2(e.target.value);
                   }}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                  className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
               </div>
 
@@ -1399,7 +1465,7 @@ export default function CheckoutPage() {
                     setSelectedAddressId(null);
                     setLandmark(e.target.value);
                   }}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                  className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
               </div>
 
@@ -1423,7 +1489,7 @@ export default function CheckoutPage() {
                   }}
                   onBlur={(e) => validateField("city", e.target.value)}
                   aria-invalid={Boolean(errors.city)}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                  className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
                 {errors.city && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1454,7 +1520,7 @@ export default function CheckoutPage() {
                       return next;
                     });
                   }}
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                  className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 >
                   {activeMarkets.map((m) => (
                     <option key={m.countryCode} value={m.countryCode}>
@@ -1485,7 +1551,7 @@ export default function CheckoutPage() {
                     }}
                     onBlur={(e) => validateField("stateName", e.target.value)}
                     aria-invalid={Boolean(errors.stateName)}
-                    className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                    className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                   />
                   {errors.stateName && (
                     <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1515,7 +1581,7 @@ export default function CheckoutPage() {
                     }}
                     onBlur={(e) => validateField("pincode", e.target.value)}
                     aria-invalid={Boolean(errors.pincode)}
-                    className="mt-1.5 min-h-[46px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                    className="mt-1.5 min-h-[46px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                   />
                   {errors.pincode && (
                     <p className="mt-1 flex items-center gap-1 text-xs text-garnet">
@@ -1528,8 +1594,8 @@ export default function CheckoutPage() {
           </section>
 
           {/* Stage 3: Shipping Method */}
-          <fieldset className="min-w-0 w-full rounded-2xl border border-hairline bg-surface p-4 sm:p-6">
-            <legend className="max-w-full px-1 font-display text-xl font-medium text-ink sm:text-2xl">
+          <fieldset className="min-w-0 w-full rounded-lg border border-hairline bg-surface p-4 sm:p-6">
+            <legend className="max-w-full px-1 font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
               3. Shipping Method
             </legend>
             <div
@@ -1540,7 +1606,7 @@ export default function CheckoutPage() {
               }`}
             >
               <label
-                className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
+                className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-md border p-4 transition ${
                   shippingMethod === "standard"
                     ? "border-obsidian bg-champagne/50"
                     : "border-hairline hover:border-ink/40"
@@ -1567,7 +1633,7 @@ export default function CheckoutPage() {
               </label>
 
               <label
-                className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
+                className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-md border p-4 transition ${
                   shippingMethod === "expedited"
                     ? "border-obsidian bg-champagne/50"
                     : "border-hairline hover:border-ink/40"
@@ -1590,7 +1656,7 @@ export default function CheckoutPage() {
 
               {destinationMarket.countryCode === "IN" && (
               <label
-                className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
+                className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-md border p-4 transition ${
                   shippingMethod === "atelier-pickup"
                     ? "border-obsidian bg-champagne/50"
                     : "border-hairline hover:border-ink/40"
@@ -1616,7 +1682,7 @@ export default function CheckoutPage() {
 
           {/* Stage 4: Payment Method */}
           <fieldset className="min-w-0 w-full rounded-lg border border-hairline bg-surface p-4 sm:p-6">
-            <legend className="max-w-full px-1 font-sans text-lg font-semibold text-ink sm:text-xl">
+            <legend className="max-w-full px-1 font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
               4. Payment Method
             </legend>
             <p className="mt-1 text-xs text-ink-secondary">
@@ -1631,7 +1697,7 @@ export default function CheckoutPage() {
                 return (
                   <label
                     key={opt.id}
-                    className={`flex min-w-0 items-start gap-3 rounded-xl border p-4 transition ${
+                    className={`flex min-w-0 items-start gap-3 rounded-md border p-4 transition ${
                       disabled
                         ? "cursor-not-allowed border-hairline bg-champagne/40 opacity-55"
                         : active
@@ -1671,15 +1737,15 @@ export default function CheckoutPage() {
                 value={customerNotes}
                 onChange={(e) => setCustomerNotes(e.target.value)}
                 placeholder="Gift packaging note or delivery timing preference"
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
               />
             </div>
           </fieldset>
         </div>
 
         {/* Right: Sticky Authoritative Order Summary */}
-        <aside className="min-w-0 w-full space-y-5 rounded-2xl border border-hairline bg-surface p-4 sm:p-6 lg:sticky lg:top-28">
-          <h2 className="font-display text-2xl font-medium text-ink">
+        <aside className="min-w-0 w-full space-y-5 rounded-lg border border-hairline bg-surface p-4 sm:p-6 lg:sticky lg:top-28">
+          <h2 className="font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
             Order Summary
           </h2>
 
@@ -1696,7 +1762,7 @@ export default function CheckoutPage() {
                       key={qItem.cartItemId}
                       className="flex items-center gap-3 py-3 first:pt-0"
                     >
-                      <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-champagne">
+                      <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-[4px] bg-champagne">
                         <CatalogImage
                           src={matchedCart?.image || FALLBACK_PRODUCT_IMAGE}
                           alt={qItem.productName}
@@ -1724,7 +1790,7 @@ export default function CheckoutPage() {
                     key={item.id}
                     className="flex items-center gap-3 py-3 first:pt-0"
                   >
-                    <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-champagne">
+                    <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-[4px] bg-champagne">
                       <CatalogImage
                         src={item.image}
                         alt={item.name}
@@ -1764,26 +1830,37 @@ export default function CheckoutPage() {
                 type="text"
                 value={promoCodeInput}
                 onChange={(e) => setPromoCodeInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleApplyPromo();
+                  }
+                }}
                 placeholder="Enter promo code"
-                className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3 py-2 text-base uppercase sm:min-h-0 sm:text-xs"
+                className="min-h-[40px] min-w-0 flex-1 rounded-md border border-hairline bg-canvas px-3 py-2 text-base uppercase placeholder:normal-case placeholder:text-ink-muted sm:min-h-0 sm:text-xs"
               />
               <button
                 type="button"
-                onClick={async () => {
-                  const res = await applyCoupon(promoCodeInput);
-                  setPromoMsg(res.message);
-                }}
-                className="shrink-0 rounded-lg bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                disabled={applyingPromo}
+                onClick={() => void handleApplyPromo()}
+                className="shrink-0 rounded-md bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft disabled:opacity-50"
               >
-                Apply
+                {applyingPromo ? "Applying..." : "Apply"}
               </button>
             </div>
           ) : (
-            <div className="flex items-center justify-between rounded-lg bg-emerald/10 px-3 py-2 text-xs text-emerald">
+            <div className="flex items-center justify-between rounded-md bg-emerald/10 px-3 py-2 text-xs text-emerald">
               <span>
                 Code {couponCode} applied (−{formatQuoteMinor(displaySummary.discountMinor)})
               </span>
-              <button type="button" onClick={removeCoupon} className="underline">
+              <button
+                type="button"
+                onClick={() => {
+                  removeCoupon();
+                  setPromoMsg(null);
+                }}
+                className="font-semibold underline"
+              >
                 Remove
               </button>
             </div>
@@ -1793,14 +1870,14 @@ export default function CheckoutPage() {
           )}
 
           {quote?.marketChanged && (
-            <div className="rounded-xl border border-gold/40 bg-champagne/60 px-3.5 py-2.5 text-xs text-ink">
+            <div className="rounded-md border border-gold/40 bg-champagne/60 px-3.5 py-2.5 text-xs text-ink">
               Shipping destination ({destinationMarket.countryName}) differs from your browsing region. Pricing, shipping &amp; taxes updated to{" "}
               <strong>{effectiveQuoteCurrency}</strong>.
             </div>
           )}
 
           {quoteError && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+            <div className="rounded-md border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
               {quoteError}
             </div>
           )}
@@ -1860,10 +1937,20 @@ export default function CheckoutPage() {
             </div>
           </div>
 
+          {submitError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-md border border-garnet/30 bg-rose-50 px-3.5 py-2.5 text-xs text-garnet"
+            >
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>{submitError}</span>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={submitting || quoteLoading || Boolean(quoteError)}
-            className="min-h-[46px] w-full rounded-md bg-obsidian py-3 text-xs font-semibold uppercase tracking-[0.08em] text-canvas transition hover:bg-obsidian-soft disabled:opacity-50"
+            className="min-h-[46px] w-full rounded-md bg-obsidian py-3 text-xs font-semibold uppercase tracking-[0.06em] text-canvas transition hover:bg-obsidian-soft disabled:opacity-50"
           >
             {submitting
               ? "Creating Order..."

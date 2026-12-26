@@ -49,6 +49,7 @@ export default function CartPage() {
     formatMoney(amount, cartCurrencyCode, cartCurrencyMinorUnit, cartLocale);
 
   const [promo, setPromo] = useState("");
+  const [applyingPromo, setApplyingPromo] = useState(false);
   const [promoFeedback, setPromoFeedback] = useState<{
     ok: boolean;
     msg: string;
@@ -117,9 +118,15 @@ export default function CartPage() {
 
   const handlePromo = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await applyCoupon(promo);
-    setPromoFeedback({ ok: res.ok, msg: res.message });
-    if (res.ok) setPromo("");
+    if (applyingPromo) return;
+    setApplyingPromo(true);
+    try {
+      const res = await applyCoupon(promo);
+      setPromoFeedback({ ok: res.ok, msg: res.message });
+      if (res.ok) setPromo("");
+    } finally {
+      setApplyingPromo(false);
+    }
   };
 
   return (
@@ -336,7 +343,10 @@ export default function CartPage() {
                   </span>
                   <button
                     type="button"
-                    onClick={removeCoupon}
+                    onClick={() => {
+                      removeCoupon();
+                      setPromoFeedback(null);
+                    }}
                     className="font-semibold underline"
                   >
                     Remove
@@ -357,9 +367,10 @@ export default function CartPage() {
                   />
                   <button
                     type="submit"
-                    className="min-h-[40px] shrink-0 rounded-md bg-obsidian px-4 py-1.5 text-xs font-semibold text-canvas hover:bg-obsidian-soft"
+                    disabled={applyingPromo}
+                    className="min-h-[40px] shrink-0 rounded-md bg-obsidian px-4 py-1.5 text-xs font-semibold text-canvas hover:bg-obsidian-soft disabled:opacity-50"
                   >
-                    Apply
+                    {applyingPromo ? "Applying..." : "Apply"}
                   </button>
                 </form>
               )}

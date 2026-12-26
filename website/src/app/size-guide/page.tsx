@@ -48,7 +48,7 @@ export default function SizeGuidePage() {
         role="region"
         aria-label="Garment size chart"
         tabIndex={0}
-        className="overflow-x-auto rounded-2xl border border-hairline bg-surface"
+        className="overflow-x-auto rounded-lg border border-hairline bg-surface"
       >
         <table className="w-full text-left text-sm">
           <caption className="sr-only">The House Of Labels size chart in inches</caption>
@@ -76,33 +76,33 @@ export default function SizeGuidePage() {
       </div>
 
       <div className="grid gap-5 sm:grid-cols-3">
-        <div className="rounded-2xl border border-hairline bg-surface p-5">
-          <h2 className="font-display text-xl text-ink">Chest / Bust</h2>
+        <div className="rounded-lg border border-hairline bg-surface p-5">
+          <h2 className="font-sans text-base font-semibold tracking-tight text-ink">Chest / Bust</h2>
           <p className="mt-1.5 text-xs">
             Measure horizontally around the fullest part of your bust while keeping the tape relaxed and level.
           </p>
         </div>
-        <div className="rounded-2xl border border-hairline bg-surface p-5">
-          <h2 className="font-display text-xl text-ink">Natural Waist</h2>
+        <div className="rounded-lg border border-hairline bg-surface p-5">
+          <h2 className="font-sans text-base font-semibold tracking-tight text-ink">Natural Waist</h2>
           <p className="mt-1.5 text-xs">
             Measure around the narrowest part of your torso, typically just above the navel.
           </p>
         </div>
-        <div className="rounded-2xl border border-hairline bg-surface p-5">
-          <h2 className="font-display text-xl text-ink">Hips</h2>
+        <div className="rounded-lg border border-hairline bg-surface p-5">
+          <h2 className="font-sans text-base font-semibold tracking-tight text-ink">Hips</h2>
           <p className="mt-1.5 text-xs">
             Stand with feet together and measure around the widest circumference of your hips.
           </p>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-hairline bg-champagne/60 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-hairline bg-champagne/60 p-6">
         <p className="text-sm text-ink">
           Unsure between two sizes? Message our Amritsar tailors on WhatsApp ({BRAND_INFO.phoneDisplay}) before ordering.
         </p>
         <Link
           href="/collections"
-          className="rounded-full bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+          className="rounded-md bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
         >
           Shop Silhouettes
         </Link>

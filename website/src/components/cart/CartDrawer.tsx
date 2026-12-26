@@ -47,6 +47,7 @@ export function CartDrawer() {
     addToCart,
     isWishlisted,
     toggleWishlist,
+    wishlistLoading,
   } = useStore();
   const { activeMarket, isInternational } = useMarket();
   const formatCartMoney = (amount: number) =>
@@ -54,6 +55,7 @@ export function CartDrawer() {
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [promoInput, setPromoInput] = useState("");
+  const [applyingPromo, setApplyingPromo] = useState(false);
   const [promoStatus, setPromoStatus] = useState<{
     ok: boolean;
     text: string;
@@ -140,9 +142,15 @@ export function CartDrawer() {
 
   const handleApplyPromo = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await applyCoupon(promoInput);
-    setPromoStatus({ ok: res.ok, text: res.message });
-    if (res.ok) setPromoInput("");
+    if (applyingPromo) return;
+    setApplyingPromo(true);
+    try {
+      const res = await applyCoupon(promoInput);
+      setPromoStatus({ ok: res.ok, text: res.message });
+      if (res.ok) setPromoInput("");
+    } finally {
+      setApplyingPromo(false);
+    }
   };
 
   return (
@@ -255,6 +263,33 @@ export function CartDrawer() {
                   const matchingProd = catalogFeatured.find(
                     (p) => p.slug === item.slug,
                   );
+                  const wishlistTarget: Product = matchingProd ?? {
+                    id: item.productId,
+                    backendId: item.productUuid,
+                    slug: item.slug,
+                    sku: item.sku,
+                    name: item.name,
+                    shortDescription: "",
+                    description: "",
+                    price: item.price,
+                    compareAtPrice: item.compareAtPrice,
+                    currency: item.currencyCode || cartCurrencyCode,
+                    currencyMinorUnit:
+                      item.currencyMinorUnit ?? cartCurrencyMinorUnit,
+                    locale: item.locale || cartLocale,
+                    images: item.image ? [item.image] : [],
+                    primaryCategory: "",
+                    categories: [],
+                    categoryLabels: [],
+                    color: item.color,
+                    colorHex: item.colorHex,
+                    swatches: [],
+                    fabric: "",
+                    craftsmanship: "",
+                    careInstructions: "",
+                    sizes: [item.size],
+                    inStock: item.purchasable !== false,
+                  };
                   return (
                     <li key={item.id} className="flex gap-3 py-3.5 first:pt-0">
                       <Link
@@ -349,26 +384,25 @@ export function CartDrawer() {
                           </div>
 
                           <div className="flex items-center gap-3">
-                            {matchingProd && (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  if (
-                                    !isWishlisted(
-                                      matchingProd.id,
-                                      matchingProd.backendId,
-                                    )
-                                  ) {
-                                    await toggleWishlist(matchingProd);
-                                  }
-                                  await removeFromCart(item.id);
-                                }}
-                                className="inline-flex items-center gap-1 text-[11px] text-ink-muted hover:text-ink"
-                              >
-                                <Heart className="h-3 w-3" />
-                                Save
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              disabled={cartLoading || wishlistLoading}
+                              onClick={async () => {
+                                if (
+                                  !isWishlisted(
+                                    wishlistTarget.id,
+                                    wishlistTarget.backendId,
+                                  )
+                                ) {
+                                  await toggleWishlist(wishlistTarget);
+                                }
+                                await removeFromCart(item.id);
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] text-ink-muted hover:text-ink disabled:opacity-45"
+                            >
+                              <Heart className="h-3 w-3" />
+                              Save
+                            </button>
                             <span className="text-sm font-bold text-ink tabular-nums">
                               {formatMoney(
                                 item.price * item.quantity,
@@ -425,9 +459,10 @@ export function CartDrawer() {
                     />
                     <button
                       type="submit"
-                      className="shrink-0 rounded-md bg-obsidian px-3.5 py-1.5 text-xs font-semibold text-canvas hover:bg-obsidian-soft"
+                      disabled={applyingPromo}
+                      className="shrink-0 rounded-md bg-obsidian px-3.5 py-1.5 text-xs font-semibold text-canvas hover:bg-obsidian-soft disabled:opacity-50"
                     >
-                      Apply
+                      {applyingPromo ? "Applying..." : "Apply"}
                     </button>
                   </form>
                 )}
@@ -450,59 +485,62 @@ export function CartDrawer() {
                     You may also like
                   </p>
                   <div className="space-y-2">
-                    {recommendations.map((rec) => (
-                      <div
-                        key={rec.id}
-                        className="flex items-center gap-3 rounded-md border border-hairline bg-surface p-2"
-                      >
-                        <Link
-                          href={`/products/${rec.slug}`}
-                          onClick={closeCart}
-                          className="relative h-14 w-11 shrink-0 overflow-hidden rounded-[3px] bg-champagne"
+                    {recommendations.map((rec) => {
+                      const firstPurchasable = rec.variants?.find(
+                        (v) => v.purchasable,
+                      )?.size;
+                      const chosenSize = firstPurchasable ?? rec.sizes[0];
+                      const cannotQuickAdd =
+                        cartLoading || (!rec.sizes.length && !firstPurchasable);
+                      return (
+                        <div
+                          key={rec.id}
+                          className="flex items-center gap-3 rounded-md border border-hairline bg-surface p-2"
                         >
-                          <CatalogImage
-                            src={rec.images[0]}
-                            alt={rec.name}
-                            fill
-                            sizes="44px"
-                            className="object-cover object-top"
-                          />
-                        </Link>
-                        <div className="min-w-0 flex-1">
                           <Link
                             href={`/products/${rec.slug}`}
                             onClick={closeCart}
-                            className="block truncate font-sans text-xs font-medium text-ink hover:text-gold"
+                            className="relative h-14 w-11 shrink-0 overflow-hidden rounded-[3px] bg-champagne"
                           >
-                            {rec.name}
+                            <CatalogImage
+                              src={rec.images[0]}
+                              alt={rec.name}
+                              fill
+                              sizes="44px"
+                              className="object-cover object-top"
+                            />
                           </Link>
-                          <span className="text-xs font-bold text-ink tabular-nums">
-                            {formatMoney(
-                              rec.price,
-                              rec.currency,
-                              rec.currencyMinorUnit,
-                              rec.locale,
-                            )}
-                          </span>
+                          <div className="min-w-0 flex-1">
+                            <Link
+                              href={`/products/${rec.slug}`}
+                              onClick={closeCart}
+                              className="block truncate font-sans text-xs font-medium text-ink hover:text-gold"
+                            >
+                              {rec.name}
+                            </Link>
+                            <span className="text-xs font-bold text-ink tabular-nums">
+                              {formatMoney(
+                                rec.price,
+                                rec.currency,
+                                rec.currencyMinorUnit,
+                                rec.locale,
+                              )}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={cannotQuickAdd}
+                            onClick={() => {
+                              if (!chosenSize) return;
+                              void addToCart(rec, chosenSize, 1, undefined, false);
+                            }}
+                            className="rounded-md border border-hairline px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-obsidian hover:bg-obsidian hover:text-canvas disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            + Add
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void addToCart(
-                              rec,
-                              rec.variants?.find((v) => v.purchasable)?.size ??
-                                rec.sizes[0],
-                              1,
-                              undefined,
-                              false,
-                            )
-                          }
-                          className="rounded-md border border-hairline px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-obsidian hover:bg-obsidian hover:text-canvas"
-                        >
-                          + Add
-                        </button>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}

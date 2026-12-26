@@ -5,8 +5,10 @@ import Link from "next/link";
 import {
   minorToMajor,
   type CheckoutPaymentMethod,
+  type FulfilmentStatus,
   type OrderAdminDto,
   type OrderStatus,
+  type ShippingStatus,
 } from "@thol/contracts";
 import { Download, Eye, RefreshCw, Search, ShoppingBag } from "lucide-react";
 import { useAdmin } from "@/context/AdminContext";
@@ -33,11 +35,16 @@ const ORDER_FILTERS: Array<{ id: "all" | OrderWorkflowStatus; label: string }> =
 
 export function OrdersView() {
   const { pushToast } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const { actor, hasPermission, refreshSession, onSignedOut } =
+    useStaffBackendSession();
 
   const [statusFilter, setStatusFilter] = useState<"all" | OrderWorkflowStatus>("all");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
 
   const [liveOrders, setLiveOrders] = useState<OrderAdminDto[]>([]);
   const [loading, setLoading] = useState(false);
@@ -45,21 +52,36 @@ export function OrdersView() {
 
   const isLiveMode = Boolean(actor);
   const canViewOrders = isLiveMode ? hasPermission("orders", "view") : true;
+  const canExportOrders = isLiveMode && hasPermission("orders", "export");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const mapFilterToBackendStatus = useCallback(
     (
       filter: "all" | OrderWorkflowStatus,
     ): {
       orderStatus?: OrderStatus;
+      fulfilmentStatus?: FulfilmentStatus;
+      shippingStatus?: ShippingStatus;
       paymentMethod?: CheckoutPaymentMethod;
     } => {
       const out: {
         orderStatus?: OrderStatus;
+        fulfilmentStatus?: FulfilmentStatus;
+        shippingStatus?: ShippingStatus;
         paymentMethod?: CheckoutPaymentMethod;
       } = {};
       if (filter === "new") out.orderStatus = "pending";
       else if (filter === "pending_processing") out.orderStatus = "confirmed";
       else if (filter === "processing") out.orderStatus = "processing";
+      else if (filter === "packed") out.fulfilmentStatus = "packed";
+      else if (filter === "shipped") out.shippingStatus = "in_transit";
       else if (filter === "delivered") out.orderStatus = "completed";
       else if (filter === "cancelled") out.orderStatus = "cancelled";
 
@@ -80,12 +102,17 @@ export function OrdersView() {
     try {
       const filters = mapFilterToBackendStatus(statusFilter);
       const res = await fetchAdminOrdersApi({
-        q: search.trim() || undefined,
+        q: debouncedSearch || undefined,
         orderStatus: filters.orderStatus,
+        fulfilmentStatus: filters.fulfilmentStatus,
+        shippingStatus: filters.shippingStatus,
         paymentMethod: filters.paymentMethod,
+        page,
         limit: 50,
       });
       setLiveOrders(res.data);
+      setTotalPages(Math.max(1, res.meta.totalPages));
+      setTotal(res.meta.total);
     } catch (err) {
       setLoadError(
         err instanceof Error ? err.message : "Failed to load orders from API",
@@ -93,7 +120,14 @@ export function OrdersView() {
     } finally {
       setLoading(false);
     }
-  }, [hasPermission, isLiveMode, mapFilterToBackendStatus, search, statusFilter]);
+  }, [
+    debouncedSearch,
+    hasPermission,
+    isLiveMode,
+    mapFilterToBackendStatus,
+    page,
+    statusFilter,
+  ]);
 
   useEffect(() => {
     if (!isLiveMode) return;
@@ -109,19 +143,7 @@ export function OrdersView() {
     };
   }, [isLiveMode, loadOrders]);
 
-  const filteredLive = useMemo(() => {
-    return liveOrders.filter((o) => {
-      if (statusFilter === "packed" && o.fulfilmentStatus !== "packed") return false;
-      if (
-        statusFilter === "shipped" &&
-        o.shippingStatus !== "in_transit" &&
-        o.shippingStatus !== "out_for_delivery"
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [liveOrders, statusFilter]);
+  const filteredLive = useMemo(() => liveOrders, [liveOrders]);
 
   if (!canViewOrders) {
     return (
@@ -129,7 +151,7 @@ export function OrdersView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Order Management" />
       </div>
@@ -175,7 +197,7 @@ export function OrdersView() {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
 
       <PageHeader
@@ -193,13 +215,15 @@ export function OrdersView() {
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
               </button>
-              <button
-                type="button"
-                onClick={handleExport}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle"
-              >
-                <Download className="h-3.5 w-3.5" /> Export Orders CSV
-              </button>
+              {canExportOrders && (
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle"
+                >
+                  <Download className="h-3.5 w-3.5" /> Export Orders CSV
+                </button>
+              )}
             </div>
           ) : undefined
         }
@@ -223,7 +247,10 @@ export function OrdersView() {
               <button
                 key={f.id}
                 type="button"
-                onClick={() => setStatusFilter(f.id)}
+                onClick={() => {
+                  setStatusFilter(f.id);
+                  setPage(1);
+                }}
                 className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                   statusFilter === f.id
                     ? "bg-obsidian text-white"
@@ -251,7 +278,10 @@ export function OrdersView() {
             <select
               aria-label="Filter by payment method"
               value={paymentFilter}
-              onChange={(e) => setPaymentFilter(e.target.value)}
+              onChange={(e) => {
+                setPaymentFilter(e.target.value);
+                setPage(1);
+              }}
               className="h-9 rounded-lg border border-hairline bg-surface px-3 text-xs"
             >
               <option value="all">All Payment Methods</option>
@@ -278,6 +308,8 @@ export function OrdersView() {
                     setStatusFilter("all");
                     setPaymentFilter("all");
                     setSearch("");
+                    setDebouncedSearch("");
+                    setPage(1);
                   }}
                   className="rounded-lg bg-obsidian px-3.5 py-2 text-xs font-semibold text-white"
                 >
@@ -352,6 +384,33 @@ export function OrdersView() {
                   </tbody>
                 </table>
               </div>
+              {totalPages > 1 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-subtle px-4 py-2.5 text-xs text-ink-secondary">
+                  <span>
+                    Page <strong className="text-ink">{page}</strong> of{" "}
+                    <strong className="text-ink">{totalPages}</strong> ·{" "}
+                    {total} order(s)
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="rounded border border-hairline bg-surface px-3 py-1 disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={page >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className="rounded border border-hairline bg-surface px-3 py-1 disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </>

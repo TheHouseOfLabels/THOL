@@ -541,7 +541,7 @@ export function CollectionCatalog({
               return (
                 <label
                   key={cat.slug}
-                  className="flex min-h-[32px] cursor-pointer items-center gap-2.5 py-0.5 text-xs text-ink-secondary hover:text-ink"
+                  className="flex min-h-[40px] cursor-pointer items-center gap-2.5 py-0.5 text-xs text-ink-secondary hover:text-ink lg:min-h-[32px]"
                 >
                   <input
                     type="checkbox"
@@ -573,7 +573,7 @@ export function CollectionCatalog({
             {PRICE_RANGES.map((r) => (
               <label
                 key={r.id}
-                className="flex min-h-[32px] cursor-pointer items-center gap-2.5 py-0.5 text-xs text-ink-secondary hover:text-ink"
+                className="flex min-h-[40px] cursor-pointer items-center gap-2.5 py-0.5 text-xs text-ink-secondary hover:text-ink lg:min-h-[32px]"
               >
                 <input
                   type="radio"
@@ -637,7 +637,7 @@ export function CollectionCatalog({
             return (
               <label
                 key={col.label}
-                className={`flex min-h-[30px] cursor-pointer items-center gap-2.5 rounded-md px-1.5 py-0.5 text-xs transition ${
+                className={`flex min-h-[40px] cursor-pointer items-center gap-2.5 rounded-md px-1.5 py-0.5 text-xs transition lg:min-h-[32px] ${
                   active
                     ? "bg-champagne font-semibold text-ink"
                     : "text-ink-secondary hover:bg-champagne/50"
@@ -677,7 +677,7 @@ export function CollectionCatalog({
               return (
                 <label
                   key={fab}
-                  className="flex min-h-[32px] cursor-pointer items-center gap-2.5 py-0.5 text-xs text-ink-secondary hover:text-ink"
+                  className="flex min-h-[40px] cursor-pointer items-center gap-2.5 py-0.5 text-xs text-ink-secondary hover:text-ink lg:min-h-[32px]"
                 >
                   <input
                     type="checkbox"

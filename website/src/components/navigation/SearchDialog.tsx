@@ -106,8 +106,7 @@ export function SearchDialog() {
     };
   }, [isSearchOpen, query, scope, activeMarket.countryCode]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const navigateToSearchResults = () => {
     if (query.trim()) {
       addRecentSearch(query.trim());
     }
@@ -118,6 +117,11 @@ export function SearchDialog() {
     router.push(
       buildMarketPath(`/search${params.toString() ? `?${params.toString()}` : ""}`),
     );
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    navigateToSearchResults();
   };
 
   return (
@@ -249,7 +253,7 @@ export function SearchDialog() {
               </span>
               <button
                 type="button"
-                onClick={handleSubmit}
+                onClick={navigateToSearchResults}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-gold hover:underline"
               >
                 View All Results <ArrowRight className="h-3 w-3" />
@@ -281,70 +285,75 @@ export function SearchDialog() {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {matches.map((p) => (
-                  <div
-                    key={p.id}
-                    className="group flex items-center gap-3 rounded-md border border-hairline bg-surface p-2 transition hover:border-obsidian"
-                  >
-                    <Link
-                      href={`/products/${p.slug}`}
-                      onClick={() => {
-                        if (query.trim()) addRecentSearch(query.trim());
-                        closeSearch();
-                      }}
-                      className="relative h-16 w-12 shrink-0 overflow-hidden rounded-[4px] bg-champagne"
+                {matches.map((p) => {
+                  const firstPurchasable = p.variants?.find(
+                    (v) => v.purchasable,
+                  );
+                  const quickAddSize = firstPurchasable?.size ?? p.sizes[0];
+                  const canQuickAdd = p.inStock && Boolean(quickAddSize);
+                  return (
+                    <div
+                      key={p.id}
+                      className="group flex items-center gap-3 rounded-md border border-hairline bg-surface p-2 transition hover:border-obsidian"
                     >
-                      <CatalogImage
-                        src={p.images[0]}
-                        alt={p.name}
-                        fill
-                        sizes="48px"
-                        className="object-cover object-top"
-                      />
-                    </Link>
-                    <div className="min-w-0 flex-1">
                       <Link
                         href={`/products/${p.slug}`}
                         onClick={() => {
                           if (query.trim()) addRecentSearch(query.trim());
                           closeSearch();
                         }}
-                        className="line-clamp-1 font-sans text-[13px] leading-snug font-medium text-ink group-hover:text-gold"
+                        className="relative h-16 w-12 shrink-0 overflow-hidden rounded-[4px] bg-champagne"
                       >
-                        {p.name}
+                        <CatalogImage
+                          src={p.images[0]}
+                          alt={p.name}
+                          fill
+                          sizes="48px"
+                          className="object-cover object-top"
+                        />
                       </Link>
-                      <p className="mt-0.5 text-xs text-ink-muted tabular-nums">
-                        {p.fabric} ·{" "}
-                        <span className="font-semibold text-ink">
-                          {formatMoney(p.price, p.currency, p.currencyMinorUnit, p.locale)}
-                        </span>
-                      </p>
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          href={`/products/${p.slug}`}
+                          onClick={() => {
+                            if (query.trim()) addRecentSearch(query.trim());
+                            closeSearch();
+                          }}
+                          className="line-clamp-1 font-sans text-[13px] leading-snug font-medium text-ink group-hover:text-gold"
+                        >
+                          {p.name}
+                        </Link>
+                        <p className="mt-0.5 text-xs text-ink-muted tabular-nums">
+                          {p.fabric} ·{" "}
+                          <span className="font-semibold text-ink">
+                            {formatMoney(p.price, p.currency, p.currencyMinorUnit, p.locale)}
+                          </span>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!canQuickAdd}
+                        onClick={() => {
+                          if (!quickAddSize) return;
+                          void addToCart(
+                            p,
+                            quickAddSize,
+                            1,
+                            undefined,
+                            true,
+                            firstPurchasable?.id,
+                          ).then((ok) => {
+                            if (ok) closeSearch();
+                          });
+                        }}
+                        aria-label={`Quick add ${p.name}`}
+                        className="relative flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-md border border-hairline text-ink after:absolute after:-inset-0.5 after:content-[''] hover:bg-obsidian hover:text-canvas disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        <ShoppingBag className="h-4 w-4" />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      disabled={!p.inStock}
-                      onClick={() => {
-                        const firstPurchasable = p.variants?.find(
-                          (v) => v.purchasable,
-                        );
-                        void addToCart(
-                          p,
-                          firstPurchasable?.size ?? p.sizes[0],
-                          1,
-                          undefined,
-                          true,
-                          firstPurchasable?.id,
-                        ).then((ok) => {
-                          if (ok) closeSearch();
-                        });
-                      }}
-                      aria-label={`Quick add ${p.name}`}
-                      className="rounded-md border border-hairline p-1.5 text-ink hover:bg-obsidian hover:text-canvas disabled:cursor-not-allowed disabled:opacity-35"
-                    >
-                      <ShoppingBag className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

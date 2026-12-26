@@ -6,6 +6,7 @@ import type {
   NewsletterLeadsSummaryDto,
 } from "@thol/contracts";
 import { Download, Mail, Phone, RefreshCw, Trash2, Users } from "lucide-react";
+import { useStaffBackendSession } from "@/hooks/useStaffBackendSession";
 import { exportCsv } from "@/lib/format";
 import {
   deleteAdminNewsletterLeadApi,
@@ -38,6 +39,9 @@ export function LiveNewsletterLeadsPanel({
   ) => void;
   onCountChange?: (count: number) => void;
 }) {
+  const { hasPermission } = useStaffBackendSession();
+  const canExport = hasPermission("marketing", "export");
+
   const [leads, setLeads] = useState<NewsletterLeadDto[]>([]);
   const [summary, setSummary] = useState<NewsletterLeadsSummaryDto>({
     totalLeads: 0,
@@ -192,14 +196,16 @@ export function LiveNewsletterLeadsPanel({
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </button>
-          <button
-            type="button"
-            disabled={leads.length === 0}
-            onClick={handleExport}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-obsidian px-3.5 text-xs font-semibold text-white disabled:opacity-40"
-          >
-            <Download className="h-3.5 w-3.5" /> Export Leads CSV
-          </button>
+          {canExport && (
+            <button
+              type="button"
+              disabled={leads.length === 0}
+              onClick={handleExport}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-obsidian px-3.5 text-xs font-semibold text-white disabled:opacity-40"
+            >
+              <Download className="h-3.5 w-3.5" /> Export Leads CSV
+            </button>
+          )}
         </div>
       </div>
 

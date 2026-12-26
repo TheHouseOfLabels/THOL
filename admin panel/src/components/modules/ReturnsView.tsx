@@ -81,7 +81,13 @@ const LIVE_RETURN_STAGES: Array<{ id: ReturnWorkflowStage; label: string }> = [
 
 export function ReturnsView() {
   const { pushToast } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const {
+    actor,
+    hasPermission,
+    refreshSession,
+    onSignedOut,
+    refreshOperationalCounts,
+  } = useStaffBackendSession();
 
   const isLiveMode = Boolean(actor);
   const canView = isLiveMode ? hasPermission("returns", "view") : true;
@@ -93,6 +99,9 @@ export function ReturnsView() {
   const [liveStageFilter, setLiveStageFilter] = useState<
     "all" | ReturnWorkflowStage
   >("all");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [selectedLiveId, setSelectedLiveId] = useState<string>("");
   const selectedLiveIdRef = useRef<string>("");
   useEffect(() => {
@@ -125,9 +134,12 @@ export function ReturnsView() {
     try {
       const res = await fetchAdminReturnsApi({
         stage: liveStageFilter === "all" ? undefined : liveStageFilter,
+        page,
         limit: 50,
       });
       setLiveReturns(res.data);
+      setTotalPages(Math.max(1, res.meta.totalPages));
+      setTotal(res.meta.total);
       const currentId = selectedLiveIdRef.current;
       const nextSelected =
         res.data.find((r) => r.id === currentId) ?? res.data[0];
@@ -150,7 +162,7 @@ export function ReturnsView() {
     } finally {
       setLoading(false);
     }
-  }, [hasPermission, isLiveMode, liveStageFilter, pushToast]);
+  }, [hasPermission, isLiveMode, liveStageFilter, page, pushToast]);
 
   useEffect(() => {
     if (!isLiveMode) return;
@@ -170,7 +182,7 @@ export function ReturnsView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Returns & Refunds" />
       </div>
@@ -193,8 +205,12 @@ export function ReturnsView() {
         setLiveReturns((prev) =>
           prev.map((p) => (p.id === detail.id ? detail : p)),
         );
-      } catch {
-        // fallback already in list
+      } catch (err) {
+        pushToast(
+          "Unable to load return details",
+          err instanceof Error ? err.message : undefined,
+          "danger",
+        );
       }
     };
 
@@ -234,6 +250,7 @@ export function ReturnsView() {
         setLiveReturns((prev) =>
           prev.map((p) => (p.id === updated.id ? updated : p)),
         );
+        void refreshOperationalCounts();
         pushToast(
           "Return Stage Updated",
           `${updated.returnCode} -> ${stage.replaceAll("_", " ")}`,
@@ -259,6 +276,7 @@ export function ReturnsView() {
         setLiveReturns((prev) =>
           prev.map((p) => (p.id === updated.id ? updated : p)),
         );
+        void refreshOperationalCounts();
         pushToast(
           "Inventory Restocked",
           `${updated.quantity} unit(s) added back via inspection-approved return_restock ledger.`,
@@ -289,6 +307,7 @@ export function ReturnsView() {
             p.id === res.returnRequest.id ? res.returnRequest : p,
           ),
         );
+        void refreshOperationalCounts();
         pushToast(
           "Return Refund Processed",
           `${res.refund.refundRef} (${res.refund.status})`,
@@ -332,6 +351,7 @@ export function ReturnsView() {
         } else {
           await loadLiveReturns();
         }
+        void refreshOperationalCounts();
         pushToast(
           "Exchange Order Created",
           `Replacement ${createdOrderNumber} generated.`,
@@ -353,7 +373,7 @@ export function ReturnsView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
 
         <PageHeader
@@ -365,20 +385,26 @@ export function ReturnsView() {
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
-            onClick={() => setLiveStageFilter("all")}
+            onClick={() => {
+              setLiveStageFilter("all");
+              setPage(1);
+            }}
             className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
               liveStageFilter === "all"
                 ? "bg-obsidian text-white"
                 : "border border-hairline bg-surface text-ink-secondary"
             }`}
           >
-            All Returns ({liveReturns.length})
+            All Returns ({liveStageFilter === "all" ? total : liveReturns.length})
           </button>
           {LIVE_RETURN_STAGES.map((st) => (
             <button
               key={st.id}
               type="button"
-              onClick={() => setLiveStageFilter(st.id)}
+              onClick={() => {
+                setLiveStageFilter(st.id);
+                setPage(1);
+              }}
               className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
                 liveStageFilter === st.id
                   ? "bg-obsidian text-white"
@@ -444,6 +470,33 @@ export function ReturnsView() {
                 ))
               )}
             </div>
+            {totalPages > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-subtle px-4 py-2.5 text-xs text-ink-secondary">
+                <span>
+                  Page <strong className="text-ink">{page}</strong> of{" "}
+                  <strong className="text-ink">{totalPages}</strong> · {total}{" "}
+                  return(s)
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="rounded border border-hairline bg-surface px-2.5 py-1 disabled:opacity-40"
+                  >
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="rounded border border-hairline bg-surface px-2.5 py-1 disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {activeLive && (
@@ -521,31 +574,35 @@ export function ReturnsView() {
                   </p>
                   <input
                     type="text"
+                    disabled={!canEdit}
                     value={revCourier}
                     onChange={(e) => setRevCourier(e.target.value)}
                     placeholder="Reverse courier company"
-                    className="h-8 w-full rounded border border-hairline bg-surface px-2.5"
+                    className="h-8 w-full rounded border border-hairline bg-surface px-2.5 disabled:opacity-60"
                   />
                   <input
                     type="text"
+                    disabled={!canEdit}
                     value={revTrackingNum}
                     onChange={(e) => setRevTrackingNum(e.target.value)}
                     placeholder="Reverse AWB / tracking ID"
-                    className="h-8 w-full rounded border border-hairline bg-surface px-2.5 font-mono"
+                    className="h-8 w-full rounded border border-hairline bg-surface px-2.5 font-mono disabled:opacity-60"
                   />
                   <input
                     type="url"
+                    disabled={!canEdit}
                     value={revTrackingUrl}
                     onChange={(e) => setRevTrackingUrl(e.target.value)}
                     placeholder="https://reverse-tracking-url..."
-                    className="h-8 w-full rounded border border-hairline bg-surface px-2.5"
+                    className="h-8 w-full rounded border border-hairline bg-surface px-2.5 disabled:opacity-60"
                   />
                   <input
                     type="text"
+                    disabled={!canEdit}
                     value={revCustomerNote}
                     onChange={(e) => setRevCustomerNote(e.target.value)}
                     placeholder="Optional note visible to customer"
-                    className="h-8 w-full rounded border border-hairline bg-surface px-2.5"
+                    className="h-8 w-full rounded border border-hairline bg-surface px-2.5 disabled:opacity-60"
                   />
                   {safeHttpsUrl(activeLive.reverseTrackingUrl) && (
                     <a
@@ -565,13 +622,14 @@ export function ReturnsView() {
                   </p>
                   <select
                     aria-label="Atelier inspection outcome"
+                    disabled={!canEdit}
                     value={revInspectionStatus}
                     onChange={(e) =>
                       setRevInspectionStatus(
                         e.target.value as ReturnInspectionStatus,
                       )
                     }
-                    className="h-8 w-full rounded border border-hairline bg-surface px-2 text-[11px]"
+                    className="h-8 w-full rounded border border-hairline bg-surface px-2 text-[11px] disabled:opacity-60"
                   >
                     <option value="pending">Pending Inspection</option>
                     <option value="passed_resale_ready">
@@ -584,10 +642,11 @@ export function ReturnsView() {
                   </select>
                   <textarea
                     rows={2}
+                    disabled={!canEdit}
                     value={revInspectionNote}
                     onChange={(e) => setRevInspectionNote(e.target.value)}
                     placeholder="Internal atelier inspection remarks..."
-                    className="w-full rounded border border-hairline bg-surface p-2 text-[11px]"
+                    className="w-full rounded border border-hairline bg-surface p-2 text-[11px] disabled:opacity-60"
                   />
                   <p className="flex justify-between">
                     <span className="text-ink-muted">Reverse Shipping Fee:</span>
@@ -636,7 +695,7 @@ export function ReturnsView() {
                         Restocked cleanly
                       </span>
                     )}
-                    {canEdit &&
+                    {canApprove &&
                       activeLive.requestType === "exchange" &&
                       activeLive.stage === "inspection_approved" &&
                       !activeLive.replacementOrderId && (
@@ -831,7 +890,7 @@ export function ReturnsView() {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
       <PageHeader
         title="Returns & Exchange Operations"

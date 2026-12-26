@@ -37,6 +37,7 @@ const SUPPRESSED_PATHS = [
   "/login",
   "/register",
   "/forgot-password",
+  "/reset-password",
   "/account",
 ];
 
@@ -160,9 +161,9 @@ export function WelcomeInsiderModal() {
         }
       }}
       aria-labelledby="welcome-insider-title"
-      className="m-auto max-h-[90dvh] w-[min(94vw,50rem)] overflow-y-auto overscroll-contain rounded-lg border border-hairline bg-transparent p-0 text-ink shadow-xl backdrop:bg-black/55 backdrop:backdrop-blur-[2px]"
+      className="m-auto max-h-[90dvh] w-[min(94vw,50rem)] overflow-y-auto overscroll-contain rounded-xl border border-hairline bg-transparent p-0 text-ink shadow-xl backdrop:bg-black/55 backdrop:backdrop-blur-[2px]"
     >
-      <div className="relative grid overflow-hidden rounded-lg bg-surface md:grid-cols-2">
+      <div className="relative grid overflow-hidden rounded-xl bg-surface md:grid-cols-2">
         {/* Top-right X close button */}
         <button
           type="button"
@@ -195,10 +196,10 @@ export function WelcomeInsiderModal() {
           <div className="relative z-10 my-4 space-y-1.5 sm:my-6 sm:space-y-2.5">
             {hasPromo ? (
               <>
-                <p className="text-xs font-semibold tracking-[0.1em] text-gold-light uppercase">
+                <p className="text-xs font-semibold tracking-[0.06em] text-gold-light uppercase">
                   First Order Offer
                 </p>
-                <p className="font-display text-3xl leading-[1.06] font-normal text-canvas sm:text-[2.25rem]">
+                <p className="font-sans text-3xl leading-[1.08] font-bold tracking-tight text-canvas sm:text-[2.1rem]">
                   Welcome Sale
                 </p>
                 <p className="pt-1 font-sans text-2xl font-bold tracking-tight text-canvas sm:text-[1.75rem]">
@@ -210,10 +211,10 @@ export function WelcomeInsiderModal() {
               </>
             ) : (
               <>
-                <p className="text-xs font-semibold tracking-[0.1em] text-gold-light uppercase">
+                <p className="text-xs font-semibold tracking-[0.06em] text-gold-light uppercase">
                   Amritsar Flagship
                 </p>
-                <p className="font-display text-3xl leading-[1.08] font-normal text-canvas sm:text-[2.2rem]">
+                <p className="font-sans text-3xl leading-[1.08] font-bold tracking-tight text-canvas sm:text-[2.1rem]">
                   New Arrivals &amp; Previews
                 </p>
                 <p className="text-xs leading-relaxed text-canvas/85">
@@ -251,7 +252,7 @@ export function WelcomeInsiderModal() {
               <CheckCircle2 className="mx-auto h-10 w-10 text-emerald md:mx-0" />
               <h2
                 id="welcome-insider-title"
-                className="font-display text-3xl font-normal text-ink"
+                className="font-sans text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
               >
                 You&rsquo;re on the list
               </h2>
@@ -325,7 +326,7 @@ export function WelcomeInsiderModal() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="h-11 w-full rounded-md bg-obsidian px-6 text-xs font-semibold uppercase tracking-[0.08em] text-canvas transition hover:bg-obsidian-soft disabled:opacity-60"
+                  className="h-11 w-full rounded-md bg-obsidian px-6 text-xs font-semibold uppercase tracking-[0.06em] text-canvas transition hover:bg-obsidian-soft disabled:opacity-60"
                 >
                   {submitting ? "Subscribing..." : "Subscribe"}
                 </button>

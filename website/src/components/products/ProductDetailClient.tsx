@@ -448,7 +448,7 @@ export function ProductDetailClient({
                     type="button"
                     onClick={() => setActiveImg(idx)}
                     aria-label={`View photo ${idx + 1}`}
-                    className={`h-1.5 rounded-full transition-all ${
+                    className={`relative h-1.5 rounded-full transition-all after:absolute after:-inset-x-1.5 after:-inset-y-3 after:content-[''] ${
                       activeImg === idx ? "w-5 bg-gold-light" : "w-1.5 bg-canvas/60"
                     }`}
                   />

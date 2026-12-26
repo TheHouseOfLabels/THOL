@@ -24,6 +24,7 @@ import {
   type LiveStaffMemberDto,
 } from "@/lib/rbac-api";
 import { StaffApiSessionBanner } from "@/components/modules/StaffApiSessionBanner";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { RoleRestrictedNotice } from "@/components/ui/RoleRestrictedNotice";
@@ -65,7 +66,7 @@ const AUDIT_ENTITY_TYPES = [
 
 export function StaffPermissionsView() {
   const { pushToast, openMfaDialog } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const { actor, hasPermission, onSignedOut, refreshSession } = useStaffBackendSession();
 
   const isLiveMode = Boolean(actor);
   const canView = isLiveMode ? hasPermission("staff", "view") : true;
@@ -83,6 +84,15 @@ export function StaffPermissionsView() {
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [newRole, setNewRole] = useState<AdminRole>("CUSTOMER_SUPPORT");
+  const [submittingInvite, setSubmittingInvite] = useState(false);
+  const [savingPermissions, setSavingPermissions] = useState(false);
+  const [busyStaffId, setBusyStaffId] = useState<string | null>(null);
+  const [pendingStatusToggle, setPendingStatusToggle] =
+    useState<LiveStaffMemberDto | null>(null);
+  const [pendingRoleChange, setPendingRoleChange] = useState<{
+    member: LiveStaffMemberDto;
+    nextRole: AdminRole;
+  } | null>(null);
 
   const loadRbac = useCallback(async () => {
     if (!isLiveMode || !hasPermission("staff", "view")) return;
@@ -122,7 +132,7 @@ export function StaffPermissionsView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Staff Directory & RBAC" />
       </div>
@@ -140,7 +150,13 @@ export function StaffPermissionsView() {
     );
 
   const handleTogglePermission = async (mod: string, act: string) => {
-    if (!activeRoleObj || activeRoleObj.roleKey === "SUPER_ADMIN") return;
+    if (
+      !activeRoleObj ||
+      activeRoleObj.roleKey === "SUPER_ADMIN" ||
+      savingPermissions
+    ) {
+      return;
+    }
     const current = activeRoleObj.permissions.map((p) => ({
       moduleKey: p.moduleKey as PermissionModule,
       actionKey: p.actionKey as PermissionAction,
@@ -158,6 +174,7 @@ export function StaffPermissionsView() {
           },
         ];
 
+    setSavingPermissions(true);
     try {
       await updateAdminRolePermissionsApi(activeRoleObj.roleKey, {
         permissions: next,
@@ -176,11 +193,15 @@ export function StaffPermissionsView() {
         err instanceof Error ? err.message : undefined,
         "danger",
       );
+    } finally {
+      setSavingPermissions(false);
     }
   };
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingInvite) return;
+    setSubmittingInvite(true);
     try {
       await inviteAdminStaffApi({
         fullName: newName.trim(),
@@ -201,6 +222,8 @@ export function StaffPermissionsView() {
         err instanceof Error ? err.message : undefined,
         "danger",
       );
+    } finally {
+      setSubmittingInvite(false);
     }
   };
 
@@ -209,7 +232,7 @@ export function StaffPermissionsView() {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
 
       <PageHeader
@@ -301,26 +324,13 @@ export function StaffPermissionsView() {
                           <select
                             aria-label={`Assign role for ${m.email}`}
                             value={m.roleKey}
+                            disabled={busyStaffId === m.id}
                             onChange={(e) => {
                               const nextRole = e.target.value as AdminRole;
-                              void assignAdminStaffRoleApi(m.id, {
-                                roleKey: nextRole,
-                              })
-                                .then(() => {
-                                  void loadRbac();
-                                  pushToast("Role updated", undefined, "success");
-                                })
-                                .catch((err) =>
-                                  pushToast(
-                                    isMfaRequiredError(err)
-                                      ? "Role update blocked (Requires aal2 MFA)"
-                                      : "Role update blocked",
-                                    err instanceof Error ? err.message : undefined,
-                                    "danger",
-                                  ),
-                                );
+                              if (nextRole === m.roleKey) return;
+                              setPendingRoleChange({ member: m, nextRole });
                             }}
-                            className="h-8 rounded border border-hairline bg-surface px-2 text-xs"
+                            className="h-8 rounded border border-hairline bg-surface px-2 text-xs disabled:opacity-50"
                           >
                             {roles.map((r) => (
                               <option key={r.roleKey} value={r.roleKey}>
@@ -345,28 +355,9 @@ export function StaffPermissionsView() {
                         {canEdit && (
                           <button
                             type="button"
-                            onClick={() => {
-                              void updateAdminStaffStatusApi(m.id, {
-                                isActive: !m.isActive,
-                                reason: m.isActive
-                                  ? "Deactivated via Staff Permissions view"
-                                  : undefined,
-                              })
-                                .then(() => {
-                                  void loadRbac();
-                                  pushToast("Staff status updated", undefined, "success");
-                                })
-                                .catch((err) =>
-                                  pushToast(
-                                    isMfaRequiredError(err)
-                                      ? "Status update blocked (Requires aal2 MFA)"
-                                      : "Status update blocked",
-                                    err instanceof Error ? err.message : undefined,
-                                    "danger",
-                                  ),
-                                );
-                            }}
-                            className="inline-flex items-center gap-1 rounded border border-hairline px-2.5 py-1 text-[11px] hover:bg-subtle"
+                            disabled={busyStaffId === m.id}
+                            onClick={() => setPendingStatusToggle(m)}
+                            className="inline-flex items-center gap-1 rounded border border-hairline px-2.5 py-1 text-[11px] hover:bg-subtle disabled:opacity-50"
                           >
                             {m.isActive ? (
                               <>
@@ -437,7 +428,9 @@ export function StaffPermissionsView() {
                       {ALL_ACTIONS.map((a) => {
                         const granted = hasRolePerm(m, a);
                         const locked =
-                          !canEdit || activeRoleObj?.roleKey === "SUPER_ADMIN";
+                          !canEdit ||
+                          savingPermissions ||
+                          activeRoleObj?.roleKey === "SUPER_ADMIN";
                         return (
                           <td key={a} className="px-2 py-2 text-center">
                             <input
@@ -539,31 +532,36 @@ export function StaffPermissionsView() {
               </h3>
               <button
                 type="button"
+                disabled={submittingInvite}
                 onClick={() => setInviteOpen(false)}
                 aria-label="Close invite modal"
+                className="disabled:opacity-40"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <input
               required
+              disabled={submittingInvite}
               placeholder="Full Name"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+              className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
             />
             <input
               required
               type="email"
+              disabled={submittingInvite}
               placeholder="Staff Email"
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
-              className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+              className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
             />
             <select
+              disabled={submittingInvite}
               value={newRole}
               onChange={(e) => setNewRole(e.target.value as AdminRole)}
-              className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+              className="h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
             >
               {roles
                 .filter(
@@ -577,15 +575,113 @@ export function StaffPermissionsView() {
                   </option>
                 ))}
             </select>
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-obsidian py-2 font-semibold text-white"
-            >
-              Send Staff Invite (MFA Required)
-            </button>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={submittingInvite}
+                onClick={() => {
+                  setInviteOpen(false);
+                  setNewName("");
+                  setNewEmail("");
+                }}
+                className="rounded-lg border border-hairline bg-surface px-4 py-2 font-medium text-ink hover:bg-subtle disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submittingInvite}
+                className="flex-1 rounded-lg bg-obsidian py-2 font-semibold text-white disabled:opacity-50"
+              >
+                {submittingInvite
+                  ? "Sending Invite..."
+                  : "Send Staff Invite (MFA Required)"}
+              </button>
+            </div>
           </form>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingStatusToggle)}
+        title={
+          pendingStatusToggle?.isActive
+            ? `Deactivate ${pendingStatusToggle.fullName}?`
+            : `Activate ${pendingStatusToggle?.fullName ?? "Staff Member"}?`
+        }
+        description={
+          pendingStatusToggle?.isActive
+            ? `${pendingStatusToggle.email} will lose access to the backoffice immediately until reactivated. Requires aal2 MFA.`
+            : `${pendingStatusToggle?.email ?? "This staff member"} will regain access with their assigned role (${pendingStatusToggle?.roleKey ?? ""}). Requires aal2 MFA.`
+        }
+        confirmLabel={
+          pendingStatusToggle?.isActive ? "Deactivate Staff" : "Activate Staff"
+        }
+        tone={pendingStatusToggle?.isActive ? "danger" : "warning"}
+        onConfirm={() => {
+          const target = pendingStatusToggle;
+          if (!target || busyStaffId) return;
+          setBusyStaffId(target.id);
+          void updateAdminStaffStatusApi(target.id, {
+            isActive: !target.isActive,
+            reason: target.isActive
+              ? "Deactivated via Staff Permissions view"
+              : undefined,
+          })
+            .then(() => {
+              void loadRbac();
+              pushToast("Staff status updated", undefined, "success");
+            })
+            .catch((err) =>
+              pushToast(
+                isMfaRequiredError(err)
+                  ? "Status update blocked (Requires aal2 MFA)"
+                  : "Status update blocked",
+                err instanceof Error ? err.message : undefined,
+                "danger",
+              ),
+            )
+            .finally(() => {
+              setBusyStaffId(null);
+              setPendingStatusToggle(null);
+            });
+        }}
+        onCancel={() => setPendingStatusToggle(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingRoleChange)}
+        title="Confirm Role Reassignment?"
+        description={`Change ${pendingRoleChange?.member.email ?? "this user"} from ${pendingRoleChange?.member.roleKey ?? ""} to ${pendingRoleChange?.nextRole ?? ""}? This immediately alters their permissions and requires aal2 MFA.`}
+        confirmLabel="Update Role"
+        tone="warning"
+        onConfirm={() => {
+          const change = pendingRoleChange;
+          if (!change || busyStaffId) return;
+          setBusyStaffId(change.member.id);
+          void assignAdminStaffRoleApi(change.member.id, {
+            roleKey: change.nextRole,
+          })
+            .then(() => {
+              void loadRbac();
+              pushToast("Role updated", undefined, "success");
+            })
+            .catch((err) =>
+              pushToast(
+                isMfaRequiredError(err)
+                  ? "Role update blocked (Requires aal2 MFA)"
+                  : "Role update blocked",
+                err instanceof Error ? err.message : undefined,
+                "danger",
+              ),
+            )
+            .finally(() => {
+              setBusyStaffId(null);
+              setPendingRoleChange(null);
+            });
+        }}
+        onCancel={() => setPendingRoleChange(null)}
+      />
     </div>
   );
 }

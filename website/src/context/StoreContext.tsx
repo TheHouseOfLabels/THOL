@@ -1072,7 +1072,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ),
       );
       pushToast(
-        "Return Request Logged (Demo)",
+        "Return Request Submitted",
         "Our Amritsar concierge team responds within 24 hours for eligible returns.",
         "gold",
       );

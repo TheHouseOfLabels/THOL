@@ -44,22 +44,22 @@ export default function TermsPage() {
       title="Terms & Conditions"
       subtitle="Terms governing access to The House Of Labels digital storefront and bespoke apparel orders."
     >
-      <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-2xl text-ink">1. Handcrafted Textile Variations</h2>
+      <section className="space-y-3 rounded-lg border border-hairline bg-surface p-6">
+        <h2 className="font-sans text-xl font-semibold tracking-tight text-ink">1. Handcrafted Textile Variations</h2>
         <p>
           Our sarees, anarkalis, velvet sets, and hand-embroidered ensembles involve artisanal foil printing, zari, dori, and natural silk weaves. Subtle variations in hue or handwork are intrinsic marks of handcrafted creation rather than defects.
         </p>
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-2xl text-ink">2. Pricing, Checkout Quotes &amp; Promotional Codes</h2>
+      <section className="space-y-3 rounded-lg border border-hairline bg-surface p-6">
+        <h2 className="font-sans text-xl font-semibold tracking-tight text-ink">2. Pricing, Checkout Quotes &amp; Promotional Codes</h2>
         <p>
           Prices are displayed in Indian Rupees (INR) for India orders and in the currency of your selected shipping market when international markets are enabled. Final totals, shipping charges, applicable taxes, and any promotional code discounts are confirmed at checkout before order placement and cannot be redeemed for cash.
         </p>
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-2xl text-ink">3. Shipping, Returns &amp; Store Contact</h2>
+      <section className="space-y-3 rounded-lg border border-hairline bg-surface p-6">
+        <h2 className="font-sans text-xl font-semibold tracking-tight text-ink">3. Shipping, Returns &amp; Store Contact</h2>
         <p>
           Orders are subject to our{" "}
           <Link href="/shipping-policy" className="font-semibold text-ink underline underline-offset-4">

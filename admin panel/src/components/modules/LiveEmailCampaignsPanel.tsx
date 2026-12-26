@@ -673,6 +673,9 @@ export function LiveEmailCampaignsPanel({
                     </p>
                   </div>
                 </div>
+                <p className="mt-1.5 text-[10px] text-ink-muted">
+                  *Open rates may be affected by Apple Mail Privacy Protection.
+                </p>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <button

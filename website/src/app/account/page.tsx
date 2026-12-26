@@ -106,6 +106,7 @@ export default function AccountPage() {
     addresses,
     orders,
     wishlistItems,
+    wishlistLoading,
     logoutDemoUser,
     updateProfile,
     addAddress,
@@ -125,6 +126,21 @@ export default function AccountPage() {
   const [showAddAddr, setShowAddAddr] = useState(false);
   const [editingAddrId, setEditingAddrId] = useState<string | null>(null);
   const [invoiceModal, setInvoiceModal] = useState<OrderInvoiceDto | null>(null);
+  const [loadingInvoiceRef, setLoadingInvoiceRef] = useState<string | null>(null);
+  const [cancellingOrderRef, setCancellingOrderRef] = useState<string | null>(null);
+  const [cancelTargetOrder, setCancelTargetOrder] = useState<OrderRecord | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingAddress, setSavingAddress] = useState(false);
+  const [settingDefaultAddressId, setSettingDefaultAddressId] = useState<string | null>(null);
+  const [deletingAddressId, setDeletingAddressId] = useState<string | null>(null);
+  const [deleteAddrTarget, setDeleteAddrTarget] = useState<SavedAddress | null>(null);
+  const [creatingSupport, setCreatingSupport] = useState(false);
+  const [sendingReplyId, setSendingReplyId] = useState<string | null>(null);
+  const [submittingReturn, setSubmittingReturn] = useState(false);
+  const returnDialogRef = useRef<HTMLDialogElement>(null);
+  const invoiceDialogRef = useRef<HTMLDialogElement>(null);
+  const cancelDialogRef = useRef<HTMLDialogElement>(null);
+  const deleteAddrDialogRef = useRef<HTMLDialogElement>(null);
   const [returnsList, setReturnsList] = useState<ReturnRequestPublicDto[]>([]);
   const [supportThreads, setSupportThreads] = useState<
     SupportConversationPublicDto[]
@@ -278,16 +294,44 @@ export default function AccountPage() {
   ]);
 
   useEffect(() => {
-    if (!returnTargetOrder && !invoiceModal) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setReturnTargetOrder(null);
-        setInvoiceModal(null);
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [invoiceModal, returnTargetOrder]);
+    const dialog = returnDialogRef.current;
+    if (!dialog) return;
+    if (returnTargetOrder && !dialog.open) {
+      dialog.showModal();
+    } else if (!returnTargetOrder && dialog.open) {
+      dialog.close();
+    }
+  }, [returnTargetOrder]);
+
+  useEffect(() => {
+    const dialog = invoiceDialogRef.current;
+    if (!dialog) return;
+    if (invoiceModal && !dialog.open) {
+      dialog.showModal();
+    } else if (!invoiceModal && dialog.open) {
+      dialog.close();
+    }
+  }, [invoiceModal]);
+
+  useEffect(() => {
+    const dialog = cancelDialogRef.current;
+    if (!dialog) return;
+    if (cancelTargetOrder && !dialog.open) {
+      dialog.showModal();
+    } else if (!cancelTargetOrder && dialog.open) {
+      dialog.close();
+    }
+  }, [cancelTargetOrder]);
+
+  useEffect(() => {
+    const dialog = deleteAddrDialogRef.current;
+    if (!dialog) return;
+    if (deleteAddrTarget && !dialog.open) {
+      dialog.showModal();
+    } else if (!deleteAddrTarget && dialog.open) {
+      dialog.close();
+    }
+  }, [deleteAddrTarget]);
 
   const savedCount = wishlistItems.length;
 
@@ -405,22 +449,24 @@ export default function AccountPage() {
   if (!isLoggedIn) {
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
-        <div className="rounded-3xl border border-hairline bg-surface p-10">
+        <div className="rounded-lg border border-hairline bg-surface p-8 sm:p-10">
           <User className="mx-auto h-9 w-9 text-gold" />
-          <h1 className="mt-3 font-display text-3xl text-ink">Sign in to Your Account</h1>
+          <h1 className="mt-3 font-sans text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+            Sign in to Your Account
+          </h1>
           <p className="mt-2 text-sm text-ink-secondary">
             Access saved addresses, track your orders, manage returns, and view curated wishlist pieces.
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Link
               href="/login"
-              className="rounded-full bg-obsidian px-6 py-3 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+              className="rounded-md bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
             >
               Sign In
             </Link>
             <Link
               href="/register"
-              className="rounded-full border border-obsidian px-6 py-3 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-champagne"
+              className="rounded-md border border-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-ink hover:bg-champagne"
             >
               Register
             </Link>
@@ -443,18 +489,26 @@ export default function AccountPage() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await updateProfile({
-      name: editName,
-      phone: editPhone,
-      preferredSize: editSize,
-    });
-    if (ok) {
-      profileTouchedRef.current.clear();
+    if (savingProfile) return;
+    if (editName.trim().length < 2) return;
+    setSavingProfile(true);
+    try {
+      const ok = await updateProfile({
+        name: editName.trim(),
+        phone: editPhone,
+        preferredSize: editSize,
+      });
+      if (ok) {
+        profileTouchedRef.current.clear();
+      }
+    } finally {
+      setSavingProfile(false);
     }
   };
 
   const handleCreateAddress = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingAddress) return;
     setAddrError(null);
     if (!newLine1.trim() || !newCity.trim()) {
       setAddrError("Street address and city are required.");
@@ -484,21 +538,26 @@ export default function AccountPage() {
       isDefault: addresses.length === 0,
     };
 
-    const ok = editingAddrId
-      ? await updateAddress(editingAddrId, payload)
-      : await addAddress(payload);
-    if (!ok) return;
+    setSavingAddress(true);
+    try {
+      const ok = editingAddrId
+        ? await updateAddress(editingAddrId, payload)
+        : await addAddress(payload);
+      if (!ok) return;
 
-    setEditingAddrId(null);
-    setNewLine1("");
-    setNewLine2("");
-    setNewLandmark("");
-    setNewCity("");
-    setNewState("");
-    setNewPin("");
-    setAddrError(null);
-    addrDefaultsTouchedRef.current.clear();
-    setShowAddAddr(false);
+      setEditingAddrId(null);
+      setNewLine1("");
+      setNewLine2("");
+      setNewLandmark("");
+      setNewCity("");
+      setNewState("");
+      setNewPin("");
+      setAddrError(null);
+      addrDefaultsTouchedRef.current.clear();
+      setShowAddAddr(false);
+    } finally {
+      setSavingAddress(false);
+    }
   };
 
   const startEditAddress = (addr: SavedAddress) => {
@@ -518,6 +577,8 @@ export default function AccountPage() {
   };
 
   const handleViewInvoice = async (orderRef: string) => {
+    if (loadingInvoiceRef) return;
+    setLoadingInvoiceRef(orderRef);
     try {
       const inv = await fetchStoreOrderInvoiceApi(orderRef, customerToken);
       setInvoiceModal(inv);
@@ -526,6 +587,8 @@ export default function AccountPage() {
         "Unable to load invoice",
         err instanceof Error ? err.message : undefined,
       );
+    } finally {
+      setLoadingInvoiceRef(null);
     }
   };
 
@@ -631,17 +694,17 @@ export default function AccountPage() {
     <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10 lg:py-14">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-6">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-gold">
             Customer Account
           </p>
-          <h1 className="mt-1 font-display text-4xl font-normal text-ink">
+          <h1 className="mt-1 font-sans text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             Welcome, {profile.name}
           </h1>
         </div>
         <button
           type="button"
           onClick={logoutDemoUser}
-          className="inline-flex items-center gap-2 rounded-full border border-hairline bg-surface px-4 py-2 text-xs font-semibold uppercase tracking-wider text-ink hover:border-obsidian"
+          className="inline-flex items-center gap-2 rounded-md border border-hairline bg-surface px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-ink hover:border-obsidian"
         >
           <LogOut className="h-3.5 w-3.5" />
           Sign Out
@@ -659,7 +722,7 @@ export default function AccountPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`inline-flex shrink-0 items-center gap-3 rounded-xl border px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider transition ${
+                className={`inline-flex shrink-0 items-center gap-3 rounded-md border px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-[0.06em] transition ${
                   active
                     ? "border-obsidian bg-obsidian text-canvas"
                     : "border-hairline bg-surface text-ink-secondary hover:border-obsidian hover:text-ink"
@@ -677,11 +740,13 @@ export default function AccountPage() {
           {activeTab === "overview" && (
             <div className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-3">
-                <div className="rounded-2xl border border-hairline bg-surface p-5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                <div className="rounded-lg border border-hairline bg-surface p-5">
+                  <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-muted">
                     Orders Placed
                   </p>
-                  <p className="mt-2 font-display text-4xl text-ink tabular-nums">{orders.length}</p>
+                  <p className="mt-2 font-sans text-3xl font-semibold tracking-tight text-ink tabular-nums">
+                    {orders.length}
+                  </p>
                   <button
                     type="button"
                     onClick={() => setActiveTab("orders")}
@@ -691,11 +756,11 @@ export default function AccountPage() {
                   </button>
                 </div>
 
-                <div className="rounded-2xl border border-hairline bg-surface p-5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                <div className="rounded-lg border border-hairline bg-surface p-5">
+                  <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-muted">
                     Saved Wishlist
                   </p>
-                  <p className="mt-2 font-display text-4xl text-ink tabular-nums">
+                  <p className="mt-2 font-sans text-3xl font-semibold tracking-tight text-ink tabular-nums">
                     {savedCount}
                   </p>
                   <button
@@ -707,11 +772,11 @@ export default function AccountPage() {
                   </button>
                 </div>
 
-                <div className="rounded-2xl border border-hairline bg-surface p-5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                <div className="rounded-lg border border-hairline bg-surface p-5">
+                  <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-muted">
                     Saved Addresses
                   </p>
-                  <p className="mt-2 font-display text-4xl text-ink tabular-nums">
+                  <p className="mt-2 font-sans text-3xl font-semibold tracking-tight text-ink tabular-nums">
                     {addresses.length}
                   </p>
                   <button
@@ -725,15 +790,17 @@ export default function AccountPage() {
               </div>
 
               {orders[0] && (
-                <div className="rounded-2xl border border-hairline bg-surface p-6">
+                <div className="rounded-lg border border-hairline bg-surface p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
                     <div>
                       <p className="text-xs text-ink-muted">Latest Order</p>
-                      <h2 className="font-display text-2xl text-ink">{orders[0].reference}</h2>
+                      <h2 className="font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
+                        {orders[0].reference}
+                      </h2>
                     </div>
                     <Link
                       href={`/track-order?ref=${encodeURIComponent(orders[0].reference)}`}
-                      className="rounded-full bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                      className="rounded-md bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
                     >
                       Track Shipment
                     </Link>
@@ -760,9 +827,9 @@ export default function AccountPage() {
           {activeTab === "orders" && (
             <div className="space-y-4">
               {orders.length === 0 ? (
-                <div className="rounded-2xl border border-hairline bg-surface p-10 text-center">
+                <div className="rounded-lg border border-hairline bg-surface p-10 text-center">
                   <Package className="mx-auto h-8 w-8 text-gold" />
-                  <h2 className="mt-3 font-display text-2xl text-ink">
+                  <h2 className="mt-3 font-sans text-xl font-semibold tracking-tight text-ink">
                     No Orders Yet
                   </h2>
                   <p className="mt-1 text-sm text-ink-secondary">
@@ -770,7 +837,7 @@ export default function AccountPage() {
                   </p>
                   <Link
                     href="/collections"
-                    className="mt-5 inline-flex items-center rounded-full bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                    className="mt-5 inline-flex items-center rounded-md bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
                   >
                     Browse Collections
                   </Link>
@@ -783,13 +850,15 @@ export default function AccountPage() {
                       ? order.marketCode.toUpperCase() !== "IN"
                       : false);
                   return (
-                    <div key={order.id} className="rounded-2xl border border-hairline bg-surface p-6">
+                    <div key={order.id} className="rounded-lg border border-hairline bg-surface p-5 sm:p-6">
                   <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-4">
                     <div>
-                      <span className="inline-block rounded-full bg-champagne px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-ink">
+                      <span className="inline-block rounded-full bg-champagne px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink">
                         {order.status}
                       </span>
-                      <h2 className="mt-2 font-display text-2xl text-ink">{order.reference}</h2>
+                      <h2 className="mt-2 font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
+                        {order.reference}
+                      </h2>
                       <p className="text-xs text-ink-secondary">
                         Placed {order.placedAt} · {order.paymentMethod} · AWB {order.awbNumber}
                       </p>
@@ -810,11 +879,11 @@ export default function AccountPage() {
                   <div className="mt-4 space-y-3">
                     {order.items.map((item) => (
                       <div key={item.id} className="flex items-center gap-3.5">
-                        <div className="relative h-18 w-14 shrink-0 overflow-hidden rounded-lg bg-champagne">
+                        <div className="relative h-18 w-14 shrink-0 overflow-hidden rounded-md bg-champagne">
                           <CatalogImage src={item.image} alt={item.name} fill sizes="56px" className="object-cover object-top" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <Link href={`/products/${item.slug}`} className="font-display text-lg font-medium text-ink hover:text-gold">
+                          <Link href={`/products/${item.slug}`} className="font-sans text-sm font-semibold tracking-tight text-ink hover:text-gold sm:text-base">
                             {item.name}
                           </Link>
                           <p className="text-xs text-ink-secondary">
@@ -836,7 +905,7 @@ export default function AccountPage() {
                   <div className="mt-5 flex flex-wrap gap-2.5 border-t border-hairline pt-4">
                     <Link
                       href={`/track-order?ref=${encodeURIComponent(order.reference)}`}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
                     >
                       <Package className="h-3.5 w-3.5" />
                       Track Package
@@ -850,9 +919,9 @@ export default function AccountPage() {
                             href={s.trackingUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-full border border-gold bg-champagne/40 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-gold hover:text-canvas"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-gold bg-champagne/40 px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-ink hover:bg-obsidian hover:text-canvas"
                           >
-                            TRACK YOUR ORDER ({s.courierCompanyName})
+                            Track Your Order ({s.courierCompanyName})
                             <ExternalLink className="h-3.5 w-3.5" />
                           </a>
                         ),
@@ -860,11 +929,16 @@ export default function AccountPage() {
 
                     <button
                       type="button"
+                      disabled={loadingInvoiceRef === order.reference}
                       onClick={() => void handleViewInvoice(order.reference)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-hairline px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-hairline px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian disabled:opacity-50"
                     >
                       <FileText className="h-3.5 w-3.5" />
-                      {isExportOrder ? "Export Invoice" : "Tax Invoice"}
+                      {loadingInvoiceRef === order.reference
+                        ? "Loading..."
+                        : isExportOrder
+                          ? "Export Invoice"
+                          : "Tax Invoice"}
                     </button>
 
                     {order.canRetryPayment && (
@@ -872,7 +946,7 @@ export default function AccountPage() {
                         type="button"
                         disabled={retryingOrderRef === order.reference}
                         onClick={() => void handleRetryOnlinePayment(order.reference)}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-champagne/40 px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-gold/50 bg-champagne/40 px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian disabled:opacity-50"
                       >
                         <RefreshCw
                           className={`h-3.5 w-3.5 ${
@@ -904,7 +978,7 @@ export default function AccountPage() {
                             requestOrderReturn(order.id);
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-hairline px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-hairline px-4 py-2 text-xs font-semibold text-ink hover:border-obsidian"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         Request Return / Exchange
@@ -914,16 +988,19 @@ export default function AccountPage() {
                     {(order.canCancel ?? order.status === "Processing") && (
                       <button
                         type="button"
-                        onClick={() => void cancelOrder(order.reference)}
-                        className="rounded-full border border-garnet/30 px-4 py-2 text-xs font-semibold text-garnet hover:bg-garnet hover:text-canvas"
+                        disabled={cancellingOrderRef === order.reference}
+                        onClick={() => setCancelTargetOrder(order)}
+                        className="rounded-md border border-garnet/30 px-4 py-2 text-xs font-semibold text-garnet hover:bg-garnet hover:text-canvas disabled:opacity-50"
                       >
-                        Cancel Order
+                        {cancellingOrderRef === order.reference
+                          ? "Cancelling..."
+                          : "Cancel Order"}
                       </button>
                     )}
                   </div>
 
                   {pendingSandboxRetry?.orderNumber === order.reference && (
-                    <div className="mt-4 space-y-2.5 rounded-xl border border-gold/40 bg-champagne/40 p-4 text-xs">
+                    <div className="mt-4 space-y-2.5 rounded-lg border border-gold/40 bg-champagne/40 p-4 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
                           <ShieldCheck className="h-4 w-4 text-gold" />
@@ -941,7 +1018,7 @@ export default function AccountPage() {
                           type="button"
                           disabled={retryingOrderRef === order.reference}
                           onClick={() => void handleConfirmSandboxRetry("capture")}
-                          className="rounded-full bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-50"
+                          className="rounded-md bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft disabled:opacity-50"
                         >
                           Complete Payment (Verify HMAC)
                         </button>
@@ -949,14 +1026,14 @@ export default function AccountPage() {
                           type="button"
                           disabled={retryingOrderRef === order.reference}
                           onClick={() => void handleConfirmSandboxRetry("fail")}
-                          className="rounded-full border border-garnet/40 px-3.5 py-2 text-xs font-semibold text-garnet hover:bg-garnet hover:text-canvas disabled:opacity-50"
+                          className="rounded-md border border-garnet/40 px-3.5 py-2 text-xs font-semibold text-garnet hover:bg-garnet hover:text-canvas disabled:opacity-50"
                         >
                           Simulate Decline
                         </button>
                         <button
                           type="button"
                           onClick={() => setPendingSandboxRetry(null)}
-                          className="rounded-full border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-ink"
+                          className="rounded-md border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-ink"
                         >
                           Cancel
                         </button>
@@ -965,7 +1042,7 @@ export default function AccountPage() {
                   )}
 
                   {paymentFeedbackByOrder[order.reference] && (
-                    <p className="mt-3 rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-xs text-ink">
+                    <p className="mt-3 rounded-md border border-hairline bg-canvas px-3.5 py-2.5 text-xs text-ink">
                       {paymentFeedbackByOrder[order.reference]}
                     </p>
                   )}
@@ -978,8 +1055,8 @@ export default function AccountPage() {
 
           {activeTab === "returns" && (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-hairline bg-surface p-5">
-                <h2 className="font-display text-2xl text-ink">
+              <div className="rounded-lg border border-hairline bg-surface p-5">
+                <h2 className="font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
                   Returns &amp; Exchanges
                 </h2>
                 <p className="mt-1 text-xs text-ink-secondary">
@@ -989,7 +1066,7 @@ export default function AccountPage() {
               {moduleErrors.returns && (
                 <div
                   role="alert"
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-garnet/30 bg-garnet/10 px-4 py-3 text-xs text-garnet"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-garnet/30 bg-garnet/10 px-4 py-3 text-xs text-garnet"
                 >
                   <span className="inline-flex items-center gap-2">
                     <AlertCircle className="h-4 w-4 shrink-0" />
@@ -998,21 +1075,21 @@ export default function AccountPage() {
                   <button
                     type="button"
                     onClick={() => void loadAccountModules()}
-                    className="rounded-full border border-garnet/40 bg-surface px-3 py-1 font-semibold text-garnet"
+                    className="rounded-md border border-garnet/40 bg-surface px-3 py-1 font-semibold text-garnet"
                   >
                     Retry
                   </button>
                 </div>
               )}
               {returnsList.length === 0 ? (
-                <p className="rounded-2xl border border-hairline bg-surface p-8 text-center text-sm text-ink-secondary">
+                <p className="rounded-lg border border-hairline bg-surface p-8 text-center text-sm text-ink-secondary">
                   No return or exchange requests yet. Eligible delivered orders appear with a Request Return button in My Orders.
                 </p>
               ) : (
                 returnsList.map((ret) => (
                   <div
                     key={ret.id}
-                    className="rounded-2xl border border-hairline bg-surface p-5 space-y-3 text-xs"
+                    className="space-y-3 rounded-lg border border-hairline bg-surface p-5 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
                       <div>
@@ -1020,7 +1097,7 @@ export default function AccountPage() {
                           {ret.returnCode}
                         </span>{" "}
                         · Order {ret.orderNumber}
-                        <h3 className="mt-1 font-display text-xl text-ink">
+                        <h3 className="mt-1 font-sans text-base font-semibold tracking-tight text-ink">
                           {ret.productName} ({ret.requestType})
                         </h3>
                       </div>
@@ -1032,7 +1109,7 @@ export default function AccountPage() {
                       {ret.variantLabel} · Qty {ret.quantity} · Reason: {ret.reason}
                     </p>
                     {ret.reverseCourierName && ret.reverseTrackingNumber && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-canvas p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-hairline bg-canvas p-3">
                         <span className="min-w-0 break-words">
                           Reverse Courier: <strong>{ret.reverseCourierName}</strong> · AWB{" "}
                           <span className="font-mono break-all">{ret.reverseTrackingNumber}</span>
@@ -1060,7 +1137,9 @@ export default function AccountPage() {
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
+                  if (creatingSupport) return;
                   if (!supportSubject.trim() || !supportMessage.trim()) return;
+                  setCreatingSupport(true);
                   try {
                     const created = await createStoreSupportConversationApi(
                       {
@@ -1085,50 +1164,71 @@ export default function AccountPage() {
                       "Unable to open thread",
                       err instanceof Error ? err.message : undefined,
                     );
+                  } finally {
+                    setCreatingSupport(false);
                   }
                 }}
-                className="rounded-2xl border border-hairline bg-surface p-6 space-y-4"
+                className="space-y-4 rounded-lg border border-hairline bg-surface p-5 sm:p-6"
               >
-                <h2 className="font-display text-2xl text-ink">
+                <h2 className="font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
                   Contact Client Concierge
                 </h2>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <input
-                    type="text"
+                  <div>
+                    <label htmlFor="support-subject" className="block text-xs font-semibold text-ink">
+                      Subject *
+                    </label>
+                    <input
+                      id="support-subject"
+                      type="text"
+                      required
+                      value={supportSubject}
+                      onChange={(e) => setSupportSubject(e.target.value)}
+                      placeholder="e.g. Alteration or Tracking Enquiry"
+                      className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="support-order-ref" className="block text-xs font-semibold text-ink">
+                      Order Reference (Optional)
+                    </label>
+                    <input
+                      id="support-order-ref"
+                      type="text"
+                      value={supportOrderRef}
+                      onChange={(e) => setSupportOrderRef(e.target.value)}
+                      placeholder="e.g. THOL-2026-..."
+                      className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base uppercase placeholder:normal-case sm:text-sm"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="support-message" className="block text-xs font-semibold text-ink">
+                    Message *
+                  </label>
+                  <textarea
+                    id="support-message"
+                    rows={3}
                     required
-                    value={supportSubject}
-                    onChange={(e) => setSupportSubject(e.target.value)}
-                    placeholder="Subject (e.g. Alteration or Tracking Enquiry)"
-                    className="min-h-[42px] rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
-                  />
-                  <input
-                    type="text"
-                    value={supportOrderRef}
-                    onChange={(e) => setSupportOrderRef(e.target.value)}
-                    placeholder="Optional Order Ref (e.g. THOL-2026-...)"
-                    className="min-h-[42px] rounded-xl border border-hairline bg-canvas px-3.5 text-base uppercase sm:text-sm"
+                    value={supportMessage}
+                    onChange={(e) => setSupportMessage(e.target.value)}
+                    placeholder="Write your message for our Amritsar styling & concierge team..."
+                    className="mt-1 w-full rounded-md border border-hairline bg-canvas p-3.5 text-base sm:text-sm"
                   />
                 </div>
-                <textarea
-                  rows={3}
-                  required
-                  value={supportMessage}
-                  onChange={(e) => setSupportMessage(e.target.value)}
-                  placeholder="Write your message for our Amritsar styling & concierge team..."
-                  className="w-full rounded-xl border border-hairline bg-canvas p-3.5 text-base sm:text-sm"
-                />
                 <button
                   type="submit"
-                  className="rounded-full bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                  disabled={creatingSupport}
+                  className="rounded-md bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft disabled:opacity-50"
                 >
-                  Open Support Conversation
+                  {creatingSupport ? "Opening..." : "Open Support Conversation"}
                 </button>
               </form>
 
               {moduleErrors.support && (
                 <div
                   role="alert"
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-garnet/30 bg-garnet/10 px-4 py-3 text-xs text-garnet"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-garnet/30 bg-garnet/10 px-4 py-3 text-xs text-garnet"
                 >
                   <span className="inline-flex items-center gap-2">
                     <AlertCircle className="h-4 w-4 shrink-0" />
@@ -1137,7 +1237,7 @@ export default function AccountPage() {
                   <button
                     type="button"
                     onClick={() => void loadAccountModules()}
-                    className="rounded-full border border-garnet/40 bg-surface px-3 py-1 font-semibold text-garnet"
+                    className="rounded-md border border-garnet/40 bg-surface px-3 py-1 font-semibold text-garnet"
                   >
                     Retry
                   </button>
@@ -1146,7 +1246,7 @@ export default function AccountPage() {
 
               <div className="space-y-4">
                 {supportThreads.length === 0 ? (
-                  <div className="rounded-2xl border border-hairline bg-surface p-8 text-center text-sm text-ink-secondary">
+                  <div className="rounded-lg border border-hairline bg-surface p-8 text-center text-sm text-ink-secondary">
                     <MessageSquare className="mx-auto h-7 w-7 text-gold" />
                     <p className="mt-2 font-medium text-ink">
                       No concierge conversations yet
@@ -1159,7 +1259,7 @@ export default function AccountPage() {
                   supportThreads.map((thread) => (
                   <div
                     key={thread.id}
-                    className="rounded-2xl border border-hairline bg-surface p-5 space-y-3 text-xs"
+                    className="space-y-3 rounded-lg border border-hairline bg-surface p-5 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
                       <div>
@@ -1167,7 +1267,7 @@ export default function AccountPage() {
                           {thread.conversationCode}
                         </span>
                         {thread.orderNumber ? ` · ${thread.orderNumber}` : ""}
-                        <h3 className="mt-0.5 font-display text-xl text-ink">
+                        <h3 className="mt-0.5 font-sans text-base font-semibold tracking-tight text-ink">
                           {thread.subject}
                         </h3>
                       </div>
@@ -1179,10 +1279,10 @@ export default function AccountPage() {
                       {thread.messages.map((m) => (
                         <div
                           key={m.id}
-                          className={`rounded-xl p-3 ${
+                          className={`rounded-md p-3 ${
                             m.senderType === "customer"
-                              ? "bg-canvas border border-hairline"
-                              : "bg-champagne/60 border border-gold/30"
+                              ? "border border-hairline bg-canvas"
+                              : "border border-gold/30 bg-champagne/60"
                           }`}
                         >
                           <p className="font-semibold text-ink">
@@ -1195,8 +1295,46 @@ export default function AccountPage() {
                         </div>
                       ))}
                     </div>
-                    <div className="flex min-w-0 gap-2 pt-2">
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (sendingReplyId === thread.id) return;
+                        const text = (replyDrafts[thread.id] ?? "").trim();
+                        if (!text) return;
+                        setSendingReplyId(thread.id);
+                        try {
+                          const updated = await postStoreSupportMessageApi(
+                            thread.id,
+                            text,
+                            customerToken,
+                          );
+                          setSupportThreads((prev) =>
+                            prev.map((t) =>
+                              t.id === updated.id ? updated : t,
+                            ),
+                          );
+                          setReplyDrafts((prev) => ({
+                            ...prev,
+                            [thread.id]: "",
+                          }));
+                        } catch (err) {
+                          pushToast(
+                            "Unable to send reply",
+                            err instanceof Error
+                              ? err.message
+                              : "Please try again shortly.",
+                          );
+                        } finally {
+                          setSendingReplyId(null);
+                        }
+                      }}
+                      className="flex min-w-0 gap-2 pt-2"
+                    >
+                      <label htmlFor={`support-reply-${thread.id}`} className="sr-only">
+                        Reply to conversation {thread.conversationCode}
+                      </label>
                       <input
+                        id={`support-reply-${thread.id}`}
                         type="text"
                         value={replyDrafts[thread.id] ?? ""}
                         onChange={(e) =>
@@ -1206,42 +1344,17 @@ export default function AccountPage() {
                           }))
                         }
                         placeholder="Reply to concierge..."
-                        className="min-h-[40px] min-w-0 flex-1 rounded-full border border-hairline bg-canvas px-4 text-base sm:min-h-[38px] sm:text-xs"
+                        className="min-h-[40px] min-w-0 flex-1 rounded-md border border-hairline bg-canvas px-3.5 text-base sm:min-h-[38px] sm:text-xs"
                       />
                       <button
-                        type="button"
-                        onClick={async () => {
-                          const text = (replyDrafts[thread.id] ?? "").trim();
-                          if (!text) return;
-                          try {
-                            const updated = await postStoreSupportMessageApi(
-                              thread.id,
-                              text,
-                              customerToken,
-                            );
-                            setSupportThreads((prev) =>
-                              prev.map((t) =>
-                                t.id === updated.id ? updated : t,
-                              ),
-                            );
-                            setReplyDrafts((prev) => ({
-                              ...prev,
-                              [thread.id]: "",
-                            }));
-                          } catch (err) {
-                            pushToast(
-                              "Unable to send reply",
-                              err instanceof Error
-                                ? err.message
-                                : "Please try again shortly.",
-                            );
-                          }
-                        }}
-                        className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full bg-obsidian px-4 text-xs font-semibold text-canvas"
+                        type="submit"
+                        disabled={sendingReplyId === thread.id}
+                        className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-md bg-obsidian px-4 text-xs font-semibold text-canvas hover:bg-obsidian-soft disabled:opacity-50 sm:min-h-[38px]"
                       >
-                        <Send className="h-3 w-3" /> Send
+                        <Send className="h-3 w-3" />
+                        {sendingReplyId === thread.id ? "Sending..." : "Send"}
                       </button>
-                    </div>
+                    </form>
                   </div>
                   ))
                 )}
@@ -1252,7 +1365,9 @@ export default function AccountPage() {
           {activeTab === "addresses" && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-2xl text-ink">Saved Delivery Addresses</h2>
+                <h2 className="font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
+                  Saved Delivery Addresses
+                </h2>
                 <button
                   type="button"
                   onClick={() => {
@@ -1275,7 +1390,7 @@ export default function AccountPage() {
                     setNewCountryCode(activeMarket.countryCode || "IN");
                     setShowAddAddr(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add New Address
@@ -1283,9 +1398,9 @@ export default function AccountPage() {
               </div>
 
               {showAddAddr && (
-                <form onSubmit={(e) => void handleCreateAddress(e)} className="grid gap-3 rounded-2xl border border-hairline bg-surface p-5 sm:grid-cols-2">
+                <form onSubmit={(e) => void handleCreateAddress(e)} className="grid gap-3 rounded-lg border border-hairline bg-surface p-5 sm:grid-cols-2">
                   {addrError && (
-                    <p role="alert" className="sm:col-span-2 rounded-xl bg-garnet/10 px-3.5 py-2 text-xs text-garnet">
+                    <p role="alert" className="rounded-md bg-garnet/10 px-3.5 py-2 text-xs text-garnet sm:col-span-2">
                       {addrError}
                     </p>
                   )}
@@ -1300,7 +1415,7 @@ export default function AccountPage() {
                         addrDefaultsTouchedRef.current.add("recipient");
                         setNewRecipient(e.target.value);
                       }}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -1314,7 +1429,7 @@ export default function AccountPage() {
                         addrDefaultsTouchedRef.current.add("phone");
                         setNewPhone(e.target.value);
                       }}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -1323,7 +1438,7 @@ export default function AccountPage() {
                       id="addr-label"
                       value={newLabel}
                       onChange={(e) => setNewLabel(e.target.value as SavedAddress["label"])}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     >
                       <option value="Home">Home</option>
                       <option value="Work">Work</option>
@@ -1340,7 +1455,7 @@ export default function AccountPage() {
                         setNewCountryCode(e.target.value.toUpperCase());
                         setAddrError(null);
                       }}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     >
                       {activeMarkets.map((m) => (
                         <option key={m.countryCode} value={m.countryCode}>
@@ -1364,7 +1479,7 @@ export default function AccountPage() {
                         setNewPin(e.target.value);
                         if (addrError) setAddrError(null);
                       }}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -1375,7 +1490,7 @@ export default function AccountPage() {
                       required
                       value={newLine1}
                       onChange={(e) => setNewLine1(e.target.value)}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -1385,7 +1500,7 @@ export default function AccountPage() {
                       type="text"
                       value={newLine2}
                       onChange={(e) => setNewLine2(e.target.value)}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -1395,7 +1510,7 @@ export default function AccountPage() {
                       type="text"
                       value={newLandmark}
                       onChange={(e) => setNewLandmark(e.target.value)}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -1406,7 +1521,7 @@ export default function AccountPage() {
                       required
                       value={newCity}
                       onChange={(e) => setNewCity(e.target.value)}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -1417,31 +1532,39 @@ export default function AccountPage() {
                       required
                       value={newState}
                       onChange={(e) => setNewState(e.target.value)}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:text-sm"
                     />
                   </div>
-                  <div className="sm:col-span-2 flex justify-end gap-2">
+                  <div className="flex justify-end gap-2 sm:col-span-2">
                     <button
                       type="button"
                       onClick={() => {
                         setShowAddAddr(false);
                         setEditingAddrId(null);
                       }}
-                      className="rounded-full border border-hairline px-4 py-2 text-xs"
+                      className="rounded-md border border-hairline px-4 py-2 text-xs font-medium hover:border-obsidian"
                     >
                       Cancel
                     </button>
-                    <button type="submit" className="rounded-full bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-wider text-canvas">
-                      {editingAddrId ? "Update Address" : "Save Address"}
+                    <button
+                      type="submit"
+                      disabled={savingAddress}
+                      className="rounded-md bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft disabled:opacity-50"
+                    >
+                      {savingAddress
+                        ? "Saving..."
+                        : editingAddrId
+                          ? "Update Address"
+                          : "Save Address"}
                     </button>
                   </div>
                 </form>
               )}
 
               {addresses.length === 0 && !showAddAddr ? (
-                <div className="rounded-2xl border border-hairline bg-surface p-10 text-center">
+                <div className="rounded-lg border border-hairline bg-surface p-10 text-center">
                   <MapPin className="mx-auto h-8 w-8 text-gold" />
-                  <h3 className="mt-3 font-display text-2xl text-ink">
+                  <h3 className="mt-3 font-sans text-xl font-semibold tracking-tight text-ink">
                     No Saved Addresses
                   </h3>
                   <p className="mt-1 text-sm text-ink-secondary">
@@ -1451,10 +1574,10 @@ export default function AccountPage() {
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
                   {addresses.map((addr) => (
-                  <div key={addr.id} className="flex flex-col justify-between rounded-2xl border border-hairline bg-surface p-5">
+                  <div key={addr.id} className="flex flex-col justify-between rounded-lg border border-hairline bg-surface p-5">
                     <div>
                       <div className="flex items-center justify-between">
-                        <span className="rounded-full bg-champagne px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider">
+                        <span className="rounded-full bg-champagne px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em]">
                           {addr.label}
                         </span>
                         {addr.isDefault && (
@@ -1476,10 +1599,20 @@ export default function AccountPage() {
                       {!addr.isDefault && (
                         <button
                           type="button"
-                          onClick={() => void setDefaultAddress(addr.id)}
-                          className="font-semibold text-gold hover:underline"
+                          disabled={settingDefaultAddressId === addr.id}
+                          onClick={async () => {
+                            setSettingDefaultAddressId(addr.id);
+                            try {
+                              await setDefaultAddress(addr.id);
+                            } finally {
+                              setSettingDefaultAddressId(null);
+                            }
+                          }}
+                          className="font-semibold text-gold hover:underline disabled:opacity-50"
                         >
-                          Set as Default
+                          {settingDefaultAddressId === addr.id
+                            ? "Updating..."
+                            : "Set as Default"}
                         </button>
                       )}
                       <button
@@ -1491,10 +1624,12 @@ export default function AccountPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => void deleteAddress(addr.id)}
-                        className="ml-auto inline-flex items-center gap-1 text-ink-muted hover:text-garnet"
+                        disabled={deletingAddressId === addr.id}
+                        onClick={() => setDeleteAddrTarget(addr)}
+                        className="ml-auto inline-flex items-center gap-1 text-ink-muted hover:text-garnet disabled:opacity-50"
                       >
-                        <Trash2 className="h-3.5 w-3.5" /> Remove
+                        <Trash2 className="h-3.5 w-3.5" />
+                        {deletingAddressId === addr.id ? "Removing..." : "Remove"}
                       </button>
                     </div>
                   </div>
@@ -1507,13 +1642,13 @@ export default function AccountPage() {
           {activeTab === "wishlist" && (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {wishlistItems.length === 0 ? (
-                <p className="col-span-full rounded-2xl border border-hairline bg-surface p-8 text-center text-sm text-ink-secondary">
+                <p className="col-span-full rounded-lg border border-hairline bg-surface p-8 text-center text-sm text-ink-secondary">
                   No pieces saved yet. Explore collections and tap any heart icon.
                 </p>
               ) : (
                 wishlistItems.map((item) => (
-                  <div key={item.id} className="flex gap-3 rounded-2xl border border-hairline bg-surface p-3">
-                    <div className="relative h-24 w-18 shrink-0 overflow-hidden rounded-lg bg-champagne">
+                  <div key={item.id} className="flex gap-3 rounded-lg border border-hairline bg-surface p-3">
+                    <div className="relative h-24 w-18 shrink-0 overflow-hidden rounded-md bg-champagne">
                       <CatalogImage
                         src={resolveStoreMediaUrl(item.imageUrl)}
                         alt={item.name}
@@ -1524,7 +1659,7 @@ export default function AccountPage() {
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col justify-between">
                       <div>
-                        <Link href={`/products/${item.slug}`} className="line-clamp-2 font-display text-base font-medium text-ink">
+                        <Link href={`/products/${item.slug}`} className="line-clamp-2 font-sans text-sm font-semibold tracking-tight text-ink hover:text-gold">
                           {item.name}
                         </Link>
                         <p className="text-xs font-semibold tabular-nums">
@@ -1542,20 +1677,21 @@ export default function AccountPage() {
                       <div className="mt-2 flex flex-wrap gap-2">
                         <button
                           type="button"
-                          disabled={!item.purchasable}
+                          disabled={!item.purchasable || wishlistLoading}
                           onClick={() =>
                             void moveWishlistToCart(item.productId, {
                               variantId: item.defaultVariantId ?? undefined,
                             })
                           }
-                          className="rounded-full bg-obsidian px-3 py-1 text-[11px] font-semibold text-canvas disabled:opacity-45"
+                          className="rounded-md bg-obsidian px-3 py-1 text-[11px] font-semibold text-canvas hover:bg-obsidian-soft disabled:opacity-45"
                         >
                           {item.purchasable ? "Move to Bag" : "Unavailable"}
                         </button>
                         <button
                           type="button"
+                          disabled={wishlistLoading}
                           onClick={() => void removeWishlistItemByUuid(item.productId)}
-                          className="text-[11px] text-ink-muted hover:text-garnet"
+                          className="text-[11px] text-ink-muted hover:text-garnet disabled:opacity-45"
                         >
                           Remove
                         </button>
@@ -1569,19 +1705,23 @@ export default function AccountPage() {
 
           {activeTab === "profile" && (
             <div className="space-y-6">
-              <form onSubmit={handleSaveProfile} className="max-w-xl space-y-4 rounded-2xl border border-hairline bg-surface p-6">
-                <h2 className="font-display text-2xl text-ink">Personal Information</h2>
+              <form onSubmit={handleSaveProfile} className="max-w-xl space-y-4 rounded-lg border border-hairline bg-surface p-5 sm:p-6">
+                <h2 className="font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
+                  Personal Information
+                </h2>
                 <div>
-                  <label htmlFor="prof-name" className="block text-xs font-semibold">Full Name</label>
+                  <label htmlFor="prof-name" className="block text-xs font-semibold">Full Name *</label>
                   <input
                     id="prof-name"
                     type="text"
+                    required
+                    minLength={2}
                     value={editName}
                     onChange={(e) => {
                       profileTouchedRef.current.add("name");
                       setEditName(e.target.value);
                     }}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -1592,7 +1732,7 @@ export default function AccountPage() {
                     value={editEmail}
                     readOnly
                     disabled
-                    className="mt-1 min-h-[44px] w-full cursor-not-allowed rounded-xl border border-hairline bg-champagne/50 px-3.5 text-base text-ink-secondary sm:text-sm"
+                    className="mt-1 min-h-[44px] w-full cursor-not-allowed rounded-md border border-hairline bg-champagne/50 px-3.5 text-base text-ink-secondary sm:text-sm"
                   />
                   <p className="mt-1 text-[11px] text-ink-muted">
                     Email address cannot be changed online. Contact support to update.
@@ -1608,7 +1748,7 @@ export default function AccountPage() {
                       profileTouchedRef.current.add("phone");
                       setEditPhone(e.target.value);
                     }}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -1620,7 +1760,7 @@ export default function AccountPage() {
                       profileTouchedRef.current.add("size");
                       setEditSize(e.target.value as SizeOption);
                     }}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   >
                     {(["XS", "S", "M", "L", "XL", "XXL", "3XL", "Custom Tailoring"] as SizeOption[]).map((s) => (
                       <option key={s} value={s}>{s}</option>
@@ -1629,21 +1769,24 @@ export default function AccountPage() {
                 </div>
                 <button
                   type="submit"
-                  className="rounded-full bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+                  disabled={savingProfile}
+                  className="rounded-md bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft disabled:opacity-50"
                 >
-                  Save Changes
+                  {savingProfile ? "Saving..." : "Save Changes"}
                 </button>
               </form>
 
-              <form onSubmit={(e) => void handleChangePassword(e)} className="max-w-xl space-y-4 rounded-2xl border border-hairline bg-surface p-6">
-                <h2 className="font-display text-2xl text-ink">Change Password</h2>
+              <form onSubmit={(e) => void handleChangePassword(e)} className="max-w-xl space-y-4 rounded-lg border border-hairline bg-surface p-5 sm:p-6">
+                <h2 className="font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
+                  Change Password
+                </h2>
                 {passwordError && (
-                  <p role="alert" className="rounded-xl bg-garnet/10 px-3.5 py-2 text-xs text-garnet">
+                  <p role="alert" className="rounded-md bg-garnet/10 px-3.5 py-2 text-xs text-garnet">
                     {passwordError}
                   </p>
                 )}
                 {passwordFeedback && (
-                  <p role="status" className="rounded-xl bg-emerald/10 px-3.5 py-2 text-xs text-emerald">
+                  <p role="status" className="rounded-md bg-emerald/10 px-3.5 py-2 text-xs text-emerald">
                     {passwordFeedback}
                   </p>
                 )}
@@ -1656,7 +1799,7 @@ export default function AccountPage() {
                     autoComplete="current-password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -1669,7 +1812,7 @@ export default function AccountPage() {
                     autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -1682,13 +1825,13 @@ export default function AccountPage() {
                     autoComplete="new-password"
                     value={confirmNewPassword}
                     onChange={(e) => setConfirmNewPassword(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base sm:text-sm"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={changingPassword}
-                  className="rounded-full bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-50"
+                  className="rounded-md bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft disabled:opacity-50"
                 >
                   {changingPassword ? "Updating..." : "Update Password"}
                 </button>
@@ -1698,9 +1841,9 @@ export default function AccountPage() {
 
           {activeTab === "preferences" && (
             <div className="space-y-6">
-              <div className="max-w-xl space-y-4 rounded-2xl border border-hairline bg-surface p-6">
+              <div className="max-w-xl space-y-4 rounded-lg border border-hairline bg-surface p-5 sm:p-6">
                 <div>
-                  <h2 className="font-display text-2xl text-ink">
+                  <h2 className="font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
                     Email &amp; Privacy Preferences
                   </h2>
                   <p className="mt-1 text-xs text-ink-secondary">
@@ -1711,7 +1854,7 @@ export default function AccountPage() {
                   [
                     [
                       "orderUpdatesSms",
-                      "Transactional order confirmations & Resend tracking notifications (Email)",
+                      "Transactional order confirmations & shipping/tracking notifications (Email)",
                     ],
                     [
                       "newCollections",
@@ -1725,7 +1868,7 @@ export default function AccountPage() {
                 ).map(([key, label]) => (
                   <label
                     key={key}
-                    className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-hairline bg-canvas px-4 py-3 text-sm"
+                    className="flex cursor-pointer items-center justify-between gap-4 rounded-md border border-hairline bg-canvas px-4 py-3 text-sm"
                   >
                     <span>{label}</span>
                     <input
@@ -1745,9 +1888,9 @@ export default function AccountPage() {
                 ))}
               </div>
 
-              <section className="max-w-xl space-y-4 rounded-2xl border border-hairline bg-surface p-6">
+              <section className="max-w-xl space-y-4 rounded-lg border border-hairline bg-surface p-5 sm:p-6">
                 <div>
-                  <h2 className="font-display text-2xl text-ink">
+                  <h2 className="font-sans text-lg font-semibold tracking-tight text-ink sm:text-xl">
                     Privacy &amp; Data
                   </h2>
                   <p className="mt-1 text-xs text-ink-secondary">
@@ -1756,12 +1899,12 @@ export default function AccountPage() {
                 </div>
 
                 {privacyError && (
-                  <p role="alert" className="rounded-xl bg-garnet/10 px-3.5 py-2 text-xs text-garnet">
+                  <p role="alert" className="rounded-md bg-garnet/10 px-3.5 py-2 text-xs text-garnet">
                     {privacyError}
                   </p>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-hairline bg-canvas p-4">
                   <div className="text-xs">
                     <p className="font-semibold text-ink">Download Your Account Archive</p>
                     <p className="mt-0.5 text-ink-secondary">
@@ -1772,14 +1915,14 @@ export default function AccountPage() {
                     type="button"
                     disabled={exportingData}
                     onClick={() => void handleDownloadMyData()}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-obsidian px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft disabled:opacity-50"
                   >
                     <Download className="h-3.5 w-3.5" />
                     {exportingData ? "Preparing..." : "Download My Data (JSON)"}
                   </button>
                 </div>
 
-                <div className="rounded-xl border border-garnet/25 bg-canvas p-4 space-y-3">
+                <div className="space-y-3 rounded-md border border-garnet/25 bg-canvas p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="text-xs">
                       <p className="inline-flex items-center gap-1.5 font-semibold text-garnet">
@@ -1796,7 +1939,7 @@ export default function AccountPage() {
                         setShowDeleteConfirm((prev) => !prev);
                         setDeleteError(null);
                       }}
-                      className="rounded-full border border-garnet/40 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-garnet hover:bg-garnet hover:text-canvas"
+                      className="rounded-md border border-garnet/40 px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-garnet hover:bg-garnet hover:text-canvas"
                     >
                       {showDeleteConfirm ? "Cancel" : "Delete Account"}
                     </button>
@@ -1808,7 +1951,7 @@ export default function AccountPage() {
                       className="space-y-3 border-t border-hairline pt-3 text-xs"
                     >
                       {deleteError && (
-                        <p role="alert" className="rounded-xl bg-garnet/10 px-3 py-2 text-garnet">
+                        <p role="alert" className="rounded-md bg-garnet/10 px-3 py-2 text-garnet">
                           {deleteError}
                         </p>
                       )}
@@ -1822,7 +1965,7 @@ export default function AccountPage() {
                           value={deleteReason}
                           onChange={(e) => setDeleteReason(e.target.value)}
                           placeholder="Let our atelier team know why you are leaving..."
-                          className="mt-1 w-full rounded-xl border border-hairline bg-surface p-2.5 text-base sm:text-sm"
+                          className="mt-1 w-full rounded-md border border-hairline bg-surface p-2.5 text-base sm:text-sm"
                         />
                       </div>
                       <div>
@@ -1837,7 +1980,7 @@ export default function AccountPage() {
                           value={deleteConfirmText}
                           onChange={(e) => setDeleteConfirmText(e.target.value)}
                           placeholder="DELETE MY ACCOUNT"
-                          className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-surface px-3.5 font-mono text-base sm:text-sm"
+                          className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-surface px-3.5 font-mono text-base sm:text-sm"
                         />
                       </div>
                       <button
@@ -1846,7 +1989,7 @@ export default function AccountPage() {
                           deletingAccount ||
                           deleteConfirmText !== "DELETE MY ACCOUNT"
                         }
-                        className="rounded-full bg-garnet px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:opacity-90 disabled:opacity-45"
+                        className="rounded-md bg-garnet px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:opacity-90 disabled:opacity-45"
                       >
                         {deletingAccount
                           ? "Submitting Request..."
@@ -1861,28 +2004,32 @@ export default function AccountPage() {
         </div>
       </div>
 
-      {returnTargetOrder && (() => {
-        const selectedReturnItem =
-          returnTargetOrder.items.find((it) => it.id === returnItemId) ??
-          returnTargetOrder.items[0] ??
-          null;
-        const maxReturnQty = Math.max(1, selectedReturnItem?.quantity ?? 1);
-        const clampedReturnQty = Math.min(
-          maxReturnQty,
-          Math.max(1, Math.trunc(returnQuantity) || 1),
-        );
+      {/* Return / Exchange Native Dialog */}
+      <dialog
+        ref={returnDialogRef}
+        closedby="any"
+        onClose={() => setReturnTargetOrder(null)}
+        aria-labelledby="return-modal-title"
+        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg border border-hairline bg-surface p-0 text-xs text-ink shadow-2xl"
+      >
+        {returnTargetOrder && (() => {
+          const selectedReturnItem =
+            returnTargetOrder.items.find((it) => it.id === returnItemId) ??
+            returnTargetOrder.items[0] ??
+            null;
+          const maxReturnQty = Math.max(1, selectedReturnItem?.quantity ?? 1);
+          const clampedReturnQty = Math.min(
+            maxReturnQty,
+            Math.max(1, Math.trunc(returnQuantity) || 1),
+          );
 
-        return (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="return-modal-title"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-          >
+          return (
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                if (submittingReturn) return;
                 if (!returnItemId || !returnDescription.trim()) return;
+                setSubmittingReturn(true);
                 try {
                   const created = await createStoreReturnApi(
                     {
@@ -1910,19 +2057,21 @@ export default function AccountPage() {
                     "Return Policy Notice",
                     err instanceof Error ? err.message : undefined,
                   );
+                } finally {
+                  setSubmittingReturn(false);
                 }
               }}
-              className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-hairline bg-surface p-5 text-xs shadow-2xl sm:p-6"
+              className="space-y-4 p-5 sm:p-6"
             >
-              <div className="flex items-center justify-between border-b border-hairline pb-3">
-                <h2 id="return-modal-title" className="font-display text-xl text-ink">
+              <div className="flex items-center justify-between gap-3 border-b border-hairline pb-3">
+                <h2 id="return-modal-title" className="font-sans text-base font-semibold tracking-tight text-ink">
                   Request Return / Exchange ({returnTargetOrder.reference})
                 </h2>
                 <button
                   type="button"
                   aria-label="Close return request dialog"
                   onClick={() => setReturnTargetOrder(null)}
-                  className="rounded p-1 hover:bg-champagne"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-hairline text-ink hover:bg-champagne"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1941,7 +2090,7 @@ export default function AccountPage() {
                     const nextMax = Math.max(1, nextItem?.quantity ?? 1);
                     setReturnQuantity((prev) => Math.min(nextMax, Math.max(1, prev)));
                   }}
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
+                  className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
                 >
                   {returnTargetOrder.items.map((it) => (
                     <option key={it.id} value={it.id}>
@@ -1959,7 +2108,7 @@ export default function AccountPage() {
                     onChange={(e) =>
                       setReturnType(e.target.value as "return" | "exchange")
                     }
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
+                    className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
                   >
                     <option value="return">Return</option>
                     <option value="exchange">Size Exchange</option>
@@ -1986,7 +2135,7 @@ export default function AccountPage() {
                         Math.min(maxReturnQty, Math.max(1, Math.trunc(raw))),
                       );
                     }}
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
+                    className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
                   />
                 </div>
               </div>
@@ -2001,7 +2150,7 @@ export default function AccountPage() {
                     onChange={(e) =>
                       setExchangePreferredSize(e.target.value as SizeOption)
                     }
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
+                    className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
                   >
                     {EXCHANGE_SIZE_OPTIONS.map((sz) => (
                       <option key={sz} value={sz}>
@@ -2019,7 +2168,7 @@ export default function AccountPage() {
                   required
                   value={returnReason}
                   onChange={(e) => setReturnReason(e.target.value)}
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
+                  className="mt-1 min-h-[42px] w-full rounded-md border border-hairline bg-canvas px-3 text-base sm:min-h-[40px] sm:text-xs"
                 />
               </div>
               <div>
@@ -2031,47 +2180,50 @@ export default function AccountPage() {
                   value={returnDescription}
                   onChange={(e) => setReturnDescription(e.target.value)}
                   placeholder="Describe fit issue or condition details..."
-                  className="mt-1 w-full rounded-xl border border-hairline bg-canvas p-3 text-base sm:text-xs"
+                  className="mt-1 w-full rounded-md border border-hairline bg-canvas p-3 text-base sm:text-xs"
                 />
               </div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setReturnTargetOrder(null)}
-                  className="rounded-full border border-hairline px-4 py-2"
+                  className="rounded-md border border-hairline px-4 py-2 font-medium hover:border-obsidian"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-full bg-obsidian px-5 py-2 font-semibold text-canvas hover:bg-gold"
+                  disabled={submittingReturn}
+                  className="rounded-md bg-obsidian px-5 py-2 font-semibold text-canvas hover:bg-obsidian-soft disabled:opacity-50"
                 >
-                  Submit Request
+                  {submittingReturn ? "Submitting..." : "Submit Request"}
                 </button>
               </div>
             </form>
-          </div>
-        );
-      })()}
+          );
+        })()}
+      </dialog>
 
-      {invoiceModal && (() => {
-        const isExportInvoice =
-          (invoiceModal.currencyCode || "INR").toUpperCase() !== "INR" ||
-          (invoiceModal.marketCode
-            ? invoiceModal.marketCode.toUpperCase() !== "IN"
-            : false);
-        const invLocale = currencyToLocale(invoiceModal.currencyCode, "en-IN");
-        return (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="account-invoice-title"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-          >
-            <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-hairline bg-surface p-5 text-xs shadow-2xl sm:p-6">
-              <div className="flex items-start justify-between border-b border-hairline pb-4">
+      {/* Invoice Native Dialog */}
+      <dialog
+        ref={invoiceDialogRef}
+        closedby="any"
+        onClose={() => setInvoiceModal(null)}
+        aria-labelledby="account-invoice-title"
+        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-lg border border-hairline bg-surface p-0 text-xs text-ink shadow-2xl"
+      >
+        {invoiceModal && (() => {
+          const isExportInvoice =
+            (invoiceModal.currencyCode || "INR").toUpperCase() !== "INR" ||
+            (invoiceModal.marketCode
+              ? invoiceModal.marketCode.toUpperCase() !== "IN"
+              : false);
+          const invLocale = currencyToLocale(invoiceModal.currencyCode, "en-IN");
+          return (
+            <div className="p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-3 border-b border-hairline pb-4">
                 <div>
-                  <p id="account-invoice-title" className="font-display text-xl font-semibold">
+                  <p id="account-invoice-title" className="font-sans text-lg font-semibold tracking-tight text-ink">
                     {invoiceModal.sellerName}
                   </p>
                   <p className="text-ink-muted">
@@ -2086,7 +2238,7 @@ export default function AccountPage() {
                   type="button"
                   aria-label="Close invoice dialog"
                   onClick={() => setInvoiceModal(null)}
-                  className="rounded p-1 hover:bg-champagne"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-hairline text-ink hover:bg-champagne"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -2225,9 +2377,125 @@ export default function AccountPage() {
                 </div>
               </div>
             </div>
+          );
+        })()}
+      </dialog>
+
+      {/* Cancel Order Confirmation Native Dialog */}
+      <dialog
+        ref={cancelDialogRef}
+        closedby="any"
+        onClose={() => setCancelTargetOrder(null)}
+        aria-labelledby="cancel-order-title"
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-lg border border-hairline bg-surface p-0 text-xs text-ink shadow-2xl"
+      >
+        {cancelTargetOrder && (
+          <div className="space-y-4 p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-3 border-b border-hairline pb-3">
+              <h2 id="cancel-order-title" className="font-sans text-base font-semibold tracking-tight text-ink">
+                Cancel Order {cancelTargetOrder.reference}?
+              </h2>
+              <button
+                type="button"
+                aria-label="Close cancel confirmation dialog"
+                onClick={() => setCancelTargetOrder(null)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-hairline text-ink hover:bg-champagne"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-ink-secondary">
+              This will cancel order <strong>{cancelTargetOrder.reference}</strong>. Any eligible refund will be processed to the original payment method.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancelTargetOrder(null)}
+                className="rounded-md border border-hairline px-4 py-2 font-medium hover:border-obsidian"
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                disabled={cancellingOrderRef === cancelTargetOrder.reference}
+                onClick={async () => {
+                  const ref = cancelTargetOrder.reference;
+                  setCancellingOrderRef(ref);
+                  try {
+                    await cancelOrder(ref);
+                    setCancelTargetOrder(null);
+                  } finally {
+                    setCancellingOrderRef(null);
+                  }
+                }}
+                className="rounded-md bg-garnet px-4 py-2 font-semibold text-canvas hover:opacity-90 disabled:opacity-50"
+              >
+                {cancellingOrderRef === cancelTargetOrder.reference
+                  ? "Cancelling..."
+                  : "Confirm Cancel"}
+              </button>
+            </div>
           </div>
-        );
-      })()}
+        )}
+      </dialog>
+
+      {/* Delete Address Confirmation Native Dialog */}
+      <dialog
+        ref={deleteAddrDialogRef}
+        closedby="any"
+        onClose={() => setDeleteAddrTarget(null)}
+        aria-labelledby="delete-addr-title"
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-lg border border-hairline bg-surface p-0 text-xs text-ink shadow-2xl"
+      >
+        {deleteAddrTarget && (
+          <div className="space-y-4 p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-3 border-b border-hairline pb-3">
+              <h2 id="delete-addr-title" className="font-sans text-base font-semibold tracking-tight text-ink">
+                Remove Saved Address?
+              </h2>
+              <button
+                type="button"
+                aria-label="Close remove address dialog"
+                onClick={() => setDeleteAddrTarget(null)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-hairline text-ink hover:bg-champagne"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-ink-secondary">
+              Remove <strong>{deleteAddrTarget.label}</strong> ({deleteAddrTarget.line1}, {deleteAddrTarget.city}) from your saved addresses?
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteAddrTarget(null)}
+                className="rounded-md border border-hairline px-4 py-2 font-medium hover:border-obsidian"
+              >
+                Keep Address
+              </button>
+              <button
+                type="button"
+                disabled={deletingAddressId === deleteAddrTarget.id}
+                onClick={async () => {
+                  const id = deleteAddrTarget.id;
+                  setDeletingAddressId(id);
+                  try {
+                    await deleteAddress(id);
+                    setDeleteAddrTarget(null);
+                  } finally {
+                    setDeletingAddressId(null);
+                  }
+                }}
+                className="rounded-md bg-garnet px-4 py-2 font-semibold text-canvas hover:opacity-90 disabled:opacity-50"
+              >
+                {deletingAddressId === deleteAddrTarget.id
+                  ? "Removing..."
+                  : "Remove Address"}
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
     </div>
   );
 }

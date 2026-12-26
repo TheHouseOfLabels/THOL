@@ -53,6 +53,9 @@ export function MarketsSettingsPanel({
     id: string;
     label: string;
   } | null>(null);
+  const [pendingToggleActive, setPendingToggleActive] = useState<boolean | null>(
+    null,
+  );
 
   const [addOpen, setAddOpen] = useState(false);
   const [newCode, setNewCode] = useState("");
@@ -441,13 +444,28 @@ export function MarketsSettingsPanel({
             onChange={(e) => setNewPostalLabel(e.target.value)}
             className="h-9 rounded-lg border border-hairline bg-surface px-3 sm:col-span-2"
           />
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-lg bg-obsidian px-4 font-semibold text-white disabled:opacity-50 sm:col-span-4"
-          >
-            Create Inactive Draft Market
-          </button>
+          <div className="flex items-center gap-2 sm:col-span-4">
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 h-9 rounded-lg bg-obsidian px-4 font-semibold text-white disabled:opacity-50"
+            >
+              {saving ? "Creating..." : "Create Inactive Draft Market"}
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                setAddOpen(false);
+                setNewCode("");
+                setNewName("");
+                setNewCurrency("");
+              }}
+              className="h-9 rounded-lg border border-hairline bg-surface px-4 font-medium text-ink hover:bg-subtle disabled:opacity-50"
+            >
+              Cancel
+            </button>
+          </div>
         </form>
       )}
 
@@ -505,14 +523,18 @@ export function MarketsSettingsPanel({
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => void handleToggleActive(!activeMarket.isActive)}
-                  className={`rounded-lg px-3.5 py-2 font-semibold ${
+                  onClick={() => setPendingToggleActive(!activeMarket.isActive)}
+                  className={`rounded-lg px-3.5 py-2 font-semibold disabled:opacity-50 ${
                     activeMarket.isActive
                       ? "border border-rose-200 bg-rose-50 text-garnet"
                       : "bg-emerald-700 text-white"
                   }`}
                 >
-                  {activeMarket.isActive ? "Deactivate Market" : "Activate Market"}
+                  {saving
+                    ? "Updating..."
+                    : activeMarket.isActive
+                      ? "Deactivate Market"
+                      : "Activate Market"}
                 </button>
               )}
             </div>
@@ -535,7 +557,10 @@ export function MarketsSettingsPanel({
               </p>
             )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <fieldset
+              disabled={!canEdit}
+              className="grid grid-cols-1 gap-3 sm:grid-cols-2 disabled:opacity-75"
+            >
               <label className="space-y-1">
                 <span className="font-medium text-ink">Tax Regime (CA Confirmation)</span>
                 <select
@@ -719,7 +744,7 @@ export function MarketsSettingsPanel({
                   COD Enabled
                 </label>
               </div>
-            </div>
+            </fieldset>
 
             {canEdit && (
               <div className="flex justify-end">
@@ -802,6 +827,7 @@ export function MarketsSettingsPanel({
                   className="grid grid-cols-1 gap-2 sm:grid-cols-6"
                 >
                   <select
+                    aria-label="Shipping rate method"
                     value={rateMethod}
                     onChange={(e) =>
                       setRateMethod(e.target.value as "standard" | "expedited")
@@ -860,6 +886,29 @@ export function MarketsSettingsPanel({
         canEdit={canEdit}
         pushToast={pushToast}
         onImported={() => void loadMarkets()}
+      />
+
+      <ConfirmDialog
+        open={pendingToggleActive !== null}
+        title={
+          pendingToggleActive
+            ? `Activate ${activeMarket?.countryName ?? "Market"}?`
+            : `Deactivate ${activeMarket?.countryName ?? "Market"}?`
+        }
+        description={
+          pendingToggleActive
+            ? `Customers in ${activeMarket?.countryName ?? "this market"} (${activeMarket?.currencyCode ?? ""}) will be able to browse and check out using configured rates and policies.`
+            : `New storefront checkouts in ${activeMarket?.countryName ?? "this market"} will be paused until reactivated. Existing orders are unaffected.`
+        }
+        confirmLabel={
+          pendingToggleActive ? "Activate Market" : "Deactivate Market"
+        }
+        tone={pendingToggleActive ? "warning" : "danger"}
+        onConfirm={() => {
+          if (pendingToggleActive === null || saving) return;
+          void handleToggleActive(pendingToggleActive);
+        }}
+        onCancel={() => setPendingToggleActive(null)}
       />
 
       <ConfirmDialog

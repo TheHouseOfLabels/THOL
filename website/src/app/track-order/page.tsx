@@ -167,8 +167,9 @@ function TrackOrderContent() {
               onClick={() => {
                 setQueryRef(o.reference);
                 setActiveRef(o.reference);
+                setRefreshNonce((n) => n + 1);
               }}
-              className={`rounded-full border px-3 py-1 font-medium transition ${
+              className={`rounded-md border px-3 py-1.5 font-medium transition ${
                 activeRef.toLowerCase() === o.reference.toLowerCase()
                   ? "border-obsidian bg-obsidian text-canvas"
                   : "border-hairline bg-surface text-ink hover:border-obsidian"
@@ -181,17 +182,17 @@ function TrackOrderContent() {
       )}
 
       {loading ? (
-        <div className="mt-10 rounded-3xl border border-hairline bg-surface p-10 text-center text-sm text-ink-secondary">
+        <div className="mt-10 rounded-lg border border-hairline bg-surface p-10 text-center text-sm text-ink-secondary">
           Verifying live order records...
         </div>
       ) : lookupError || !remoteOrder ? (
-        <div className="mt-10 rounded-3xl border border-hairline bg-surface p-10 text-center">
+        <div className="mt-10 rounded-lg border border-hairline bg-surface p-10 text-center">
           {lookupError ? (
             <AlertCircle className="mx-auto h-8 w-8 text-garnet" />
           ) : (
             <Package className="mx-auto h-8 w-8 text-gold" />
           )}
-          <h2 className="mt-3 font-display text-2xl text-ink">
+          <h2 className="mt-3 font-sans text-xl font-semibold tracking-tight text-ink">
             {activeRef ? `Order "${activeRef}"` : "Enter an Order Reference"}
           </h2>
           <p className="mt-1 text-sm text-ink-secondary">
@@ -200,7 +201,7 @@ function TrackOrderContent() {
           </p>
         </div>
       ) : (
-        <div className="mt-10 space-y-6 rounded-3xl border border-hairline bg-surface p-6 shadow-xs sm:p-8">
+        <div className="mt-10 space-y-6 rounded-lg border border-hairline bg-surface p-6 shadow-xs sm:p-8">
           <div className="grid gap-4 border-b border-hairline pb-6 sm:grid-cols-4">
             <div>
               <p className="text-[11px] uppercase tracking-wider text-ink-muted">
@@ -240,7 +241,7 @@ function TrackOrderContent() {
                 type="button"
                 disabled={loading}
                 onClick={() => setRefreshNonce((n) => n + 1)}
-                className="mt-2 inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink hover:border-obsidian disabled:opacity-50"
+                className="mt-2 inline-flex items-center gap-1 rounded-md border border-hairline bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink hover:border-obsidian disabled:opacity-50"
               >
                 <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
                 Refresh Status
@@ -250,11 +251,11 @@ function TrackOrderContent() {
 
           {/* Dedicated Multi-Parcel Shipments List */}
           <div>
-            <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-secondary">
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-ink-secondary">
               Courier Shipments ({remoteOrder.shipments?.length ?? 0})
             </h2>
             {!remoteOrder.shipments || remoteOrder.shipments.length === 0 ? (
-              <div className="rounded-2xl border border-hairline bg-canvas p-5 text-xs text-ink-secondary">
+              <div className="rounded-lg border border-hairline bg-canvas p-5 text-xs text-ink-secondary">
                 Your order is currently being prepared at our Amritsar atelier. Once your parcel is handed over to our courier partner, courier tracking details and a{" "}
                 <strong>TRACK YOUR ORDER</strong> link will appear here and arrive via email.
               </div>
@@ -263,7 +264,7 @@ function TrackOrderContent() {
                 {remoteOrder.shipments.map((s) => (
                   <div
                     key={s.id}
-                    className="rounded-2xl border border-hairline bg-canvas p-5 space-y-4"
+                    className="rounded-lg border border-hairline bg-canvas p-5 space-y-4"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div className="grid min-w-0 flex-1 gap-3 text-xs sm:grid-cols-4">
@@ -367,7 +368,7 @@ function TrackOrderContent() {
 
           {/* Chronological Order Timeline */}
           <div>
-            <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-ink-secondary">
+            <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.06em] text-ink-secondary">
               Order Activity Timeline
             </h2>
             <ol className="space-y-4">

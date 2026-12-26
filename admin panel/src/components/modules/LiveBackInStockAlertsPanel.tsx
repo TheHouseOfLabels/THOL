@@ -7,11 +7,13 @@ import type {
   BackInStockAlertsSummaryDto,
 } from "@thol/contracts";
 import { Bell, Download, MailCheck, RefreshCw, Send } from "lucide-react";
+import { useStaffBackendSession } from "@/hooks/useStaffBackendSession";
 import { exportCsv } from "@/lib/format";
 import {
   fetchAdminBackInStockAlertsApi,
   notifyAdminBackInStockAlertsApi,
 } from "@/lib/inventory-api";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 
 export function LiveBackInStockAlertsPanel({
@@ -27,6 +29,9 @@ export function LiveBackInStockAlertsPanel({
   ) => void;
   onCountChange?: (count: number) => void;
 }) {
+  const { hasPermission } = useStaffBackendSession();
+  const canExport = hasPermission("marketing", "export");
+
   const [alerts, setAlerts] = useState<BackInStockAlertAdminDto[]>([]);
   const [summary, setSummary] = useState<BackInStockAlertsSummaryDto>({
     activeCount: 0,
@@ -41,6 +46,7 @@ export function LiveBackInStockAlertsPanel({
   >("all");
   const [loading, setLoading] = useState(false);
   const [notifying, setNotifying] = useState(false);
+  const [confirmNotifyAllOpen, setConfirmNotifyAllOpen] = useState(false);
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
@@ -205,23 +211,27 @@ export function LiveBackInStockAlertsPanel({
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </button>
-          <button
-            type="button"
-            disabled={alerts.length === 0}
-            onClick={handleExport}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 text-xs font-medium disabled:opacity-40"
-          >
-            <Download className="h-3.5 w-3.5" /> Export CSV
-          </button>
+          {canExport && (
+            <button
+              type="button"
+              disabled={alerts.length === 0}
+              onClick={handleExport}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 text-xs font-medium disabled:opacity-40"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </button>
+          )}
           {canEdit && (
             <button
               type="button"
               disabled={notifying || summary.readyToNotifyCount === 0}
-              onClick={() => void handleNotify({ notifyAllReady: true })}
+              onClick={() => setConfirmNotifyAllOpen(true)}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-obsidian px-3.5 text-xs font-semibold text-white disabled:opacity-40"
             >
               <Send className="h-3.5 w-3.5" />
-              Notify All Ready ({summary.readyToNotifyCount})
+              {notifying
+                ? "Notifying..."
+                : `Notify All Ready (${summary.readyToNotifyCount})`}
             </button>
           )}
         </div>
@@ -319,6 +329,19 @@ export function LiveBackInStockAlertsPanel({
           </table>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmNotifyAllOpen}
+        title={`Notify All ${summary.readyToNotifyCount} Ready Subscriber(s)?`}
+        description="This queues back-in-stock email alerts for every active waitlist subscriber whose requested variant is currently verified and available."
+        confirmLabel="Notify All Ready"
+        tone="warning"
+        onConfirm={() => {
+          if (notifying) return;
+          void handleNotify({ notifyAllReady: true });
+        }}
+        onCancel={() => setConfirmNotifyAllOpen(false)}
+      />
     </div>
   );
 }

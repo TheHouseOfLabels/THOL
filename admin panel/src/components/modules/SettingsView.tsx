@@ -75,7 +75,7 @@ const OUTBOX_STATUS_OPTIONS: Array<"all" | EmailDeliveryStatus> = [
 
 export function SettingsView() {
   const { pushToast, openMfaDialog } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const { actor, hasPermission, onSignedOut, refreshSession } = useStaffBackendSession();
 
   const isLiveMode = Boolean(actor);
   const canView = isLiveMode ? hasPermission("settings", "view") : true;
@@ -102,6 +102,7 @@ export function SettingsView() {
     totalPages: number;
   }>({ page: 1, limit: 25, total: 0, totalPages: 0 });
   const [emailLoading, setEmailLoading] = useState(false);
+  const [retryingEmailId, setRetryingEmailId] = useState<string | null>(null);
 
   const [redirects, setRedirects] = useState<LegacyRedirectDto[]>([]);
   const [redirectsLoading, setRedirectsLoading] = useState(false);
@@ -223,7 +224,7 @@ export function SettingsView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Store Configuration & Settings" />
       </div>
@@ -236,7 +237,7 @@ export function SettingsView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <PageHeader
           title="Store Configuration, Policies & Email Outbox"
@@ -529,7 +530,7 @@ export function SettingsView() {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
 
       {mfaEnforced && actor && actor.aal !== "aal2" && (
@@ -605,6 +606,7 @@ export function SettingsView() {
               <label className="block font-medium">Store Name</label>
               <input
                 type="text"
+                disabled={!canEdit}
                 value={liveSettings.storeName}
                 onChange={(e) =>
                   setLiveSettings({
@@ -612,13 +614,14 @@ export function SettingsView() {
                     storeName: e.target.value,
                   })
                 }
-                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
               />
             </div>
             <div>
               <label className="block font-medium">Support Email</label>
               <input
                 type="email"
+                disabled={!canEdit}
                 value={liveSettings.supportEmail ?? ""}
                 onChange={(e) =>
                   setLiveSettings({
@@ -626,13 +629,14 @@ export function SettingsView() {
                     supportEmail: e.target.value || null,
                   })
                 }
-                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
               />
             </div>
             <div>
               <label className="block font-medium">Support Phone</label>
               <input
                 type="tel"
+                disabled={!canEdit}
                 placeholder="+91 97796 03101"
                 value={liveSettings.supportPhone ?? ""}
                 onChange={(e) =>
@@ -641,13 +645,14 @@ export function SettingsView() {
                     supportPhone: e.target.value || null,
                   })
                 }
-                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
               />
             </div>
             <div>
               <label className="block font-medium">Low Stock Threshold (0–500)</label>
               <input
                 type="number"
+                disabled={!canEdit}
                 min={0}
                 max={500}
                 value={liveSettings.lowStockThreshold}
@@ -657,7 +662,7 @@ export function SettingsView() {
                     lowStockThreshold: Number(e.target.value),
                   })
                 }
-                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
               />
             </div>
           </div>
@@ -668,6 +673,7 @@ export function SettingsView() {
             <label className="sm:col-span-2 flex items-center gap-2 font-medium">
               <input
                 type="checkbox"
+                disabled={!canEdit}
                 checked={liveSettings.shippingPolicyConfigured}
                 onChange={(e) =>
                   setLiveSettings({
@@ -689,6 +695,7 @@ export function SettingsView() {
               </label>
               <input
                 type="number"
+                disabled={!canEdit}
                 min={0}
                 value={liveSettings.shippingFeePaise ?? ""}
                 onChange={(e) =>
@@ -698,7 +705,7 @@ export function SettingsView() {
                       e.target.value === "" ? null : Number(e.target.value),
                   })
                 }
-                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
               />
             </div>
             <div>
@@ -712,6 +719,7 @@ export function SettingsView() {
               </label>
               <input
                 type="number"
+                disabled={!canEdit}
                 min={0}
                 value={liveSettings.freeShippingThresholdPaise ?? ""}
                 onChange={(e) =>
@@ -721,7 +729,7 @@ export function SettingsView() {
                       e.target.value === "" ? null : Number(e.target.value),
                   })
                 }
-                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
               />
             </div>
             <div>
@@ -735,6 +743,7 @@ export function SettingsView() {
               </label>
               <input
                 type="number"
+                disabled={!canEdit}
                 min={0}
                 value={liveSettings.expeditedShippingFeePaise ?? ""}
                 onChange={(e) =>
@@ -744,12 +753,13 @@ export function SettingsView() {
                       e.target.value === "" ? null : Number(e.target.value),
                   })
                 }
-                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
               />
             </div>
             <label className="sm:col-span-2 flex items-center gap-2 font-medium pt-2 border-t border-hairline">
               <input
                 type="checkbox"
+                disabled={!canEdit}
                 checked={liveSettings.returnPolicyConfigured}
                 onChange={(e) =>
                   setLiveSettings({
@@ -766,6 +776,7 @@ export function SettingsView() {
               </label>
               <input
                 type="number"
+                disabled={!canEdit}
                 min={0}
                 max={90}
                 value={liveSettings.defaultReturnWindowDays ?? ""}
@@ -776,7 +787,7 @@ export function SettingsView() {
                       e.target.value === "" ? null : Number(e.target.value),
                   })
                 }
-                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
               />
             </div>
             <div>
@@ -790,6 +801,7 @@ export function SettingsView() {
               </label>
               <input
                 type="number"
+                disabled={!canEdit}
                 min={0}
                 value={liveSettings.reverseShippingFeePaise ?? ""}
                 onChange={(e) =>
@@ -799,12 +811,13 @@ export function SettingsView() {
                       e.target.value === "" ? null : Number(e.target.value),
                   })
                 }
-                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
               />
             </div>
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
+                disabled={!canEdit}
                 checked={liveSettings.exchangeEnabled}
                 onChange={(e) =>
                   setLiveSettings({
@@ -818,6 +831,7 @@ export function SettingsView() {
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
+                disabled={!canEdit}
                 checked={liveSettings.returnsRequireInspectionApproval}
                 onChange={(e) =>
                   setLiveSettings({
@@ -837,6 +851,7 @@ export function SettingsView() {
               <label className="sm:col-span-2 flex items-center gap-2 font-medium">
                 <input
                   type="checkbox"
+                  disabled={!canEdit}
                   checked={liveSettings.taxConfigured}
                   onChange={(e) =>
                     setLiveSettings({
@@ -851,6 +866,7 @@ export function SettingsView() {
                 <label className="block font-medium">GSTIN</label>
                 <input
                   type="text"
+                  disabled={!canEdit}
                   value={liveSettings.gstin ?? ""}
                   onChange={(e) =>
                     setLiveSettings({
@@ -858,12 +874,13 @@ export function SettingsView() {
                       gstin: e.target.value || null,
                     })
                   }
-                  className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 font-mono"
+                  className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 font-mono disabled:opacity-60"
                 />
               </div>
               <div>
                 <label className="block font-medium">Tax Pricing Mode</label>
                 <select
+                  disabled={!canEdit}
                   value={liveSettings.taxPricingMode}
                   onChange={(e) =>
                     setLiveSettings({
@@ -871,7 +888,7 @@ export function SettingsView() {
                       taxPricingMode: e.target.value as TaxPricingMode,
                     })
                   }
-                  className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                  className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
                 >
                   <option value="inclusive">Inclusive (GST inside MRP)</option>
                   <option value="exclusive">Exclusive (GST added at checkout)</option>
@@ -1167,6 +1184,7 @@ export function SettingsView() {
             <div>
               <label className="block font-medium">Primary Payment Gateway</label>
               <select
+                disabled={!canEdit}
                 value={liveSettings.primaryPaymentGateway ?? ""}
                 onChange={(e) =>
                   setLiveSettings({
@@ -1177,7 +1195,7 @@ export function SettingsView() {
                         : (e.target.value as PrimaryPaymentGateway),
                   })
                 }
-                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
               >
                 <option value="">Unselected (Pending Decision D3)</option>
                 <option value="razorpay">Razorpay</option>
@@ -1195,6 +1213,7 @@ export function SettingsView() {
               </label>
               <input
                 type="number"
+                disabled={!canEdit}
                 min={0}
                 value={liveSettings.codMaxOrderPaise ?? ""}
                 onChange={(e) =>
@@ -1204,7 +1223,7 @@ export function SettingsView() {
                       e.target.value === "" ? null : Number(e.target.value),
                   })
                 }
-                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
               />
             </div>
             <div>
@@ -1218,6 +1237,7 @@ export function SettingsView() {
               </label>
               <input
                 type="number"
+                disabled={!canEdit}
                 min={0}
                 value={liveSettings.codFeePaise ?? ""}
                 onChange={(e) =>
@@ -1227,13 +1247,14 @@ export function SettingsView() {
                       e.target.value === "" ? null : Number(e.target.value),
                   })
                 }
-                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3"
+                className="mt-1 h-9 w-full rounded-lg border border-hairline bg-subtle px-3 disabled:opacity-60"
               />
             </div>
             <div className="flex flex-col justify-center gap-2">
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
+                  disabled={!canEdit}
                   checked={liveSettings.codEnabled}
                   onChange={(e) =>
                     setLiveSettings({
@@ -1247,6 +1268,7 @@ export function SettingsView() {
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
+                  disabled={!canEdit}
                   checked={liveSettings.allowPartialRefunds ?? false}
                   onChange={(e) =>
                     setLiveSettings({
@@ -1267,6 +1289,7 @@ export function SettingsView() {
               <label className="inline-flex items-center gap-2 font-medium">
                 <input
                   type="checkbox"
+                  disabled={!canEdit}
                   checked={liveSettings.emailNotificationsEnabled}
                   onChange={(e) =>
                     setLiveSettings({
@@ -1383,7 +1406,10 @@ export function SettingsView() {
                                   em.status === "pending") && (
                                   <button
                                     type="button"
-                                    onClick={() =>
+                                    disabled={retryingEmailId === em.id}
+                                    onClick={() => {
+                                      if (retryingEmailId) return;
+                                      setRetryingEmailId(em.id);
                                       void retryAdminEmailEventApi(em.id)
                                         .then(() =>
                                           loadEmailOutbox(
@@ -1400,10 +1426,13 @@ export function SettingsView() {
                                             "danger",
                                           ),
                                         )
-                                    }
-                                    className="rounded border border-hairline px-2 py-1 text-[11px]"
+                                        .finally(() => setRetryingEmailId(null));
+                                    }}
+                                    className="rounded border border-hairline px-2 py-1 text-[11px] disabled:opacity-40"
                                   >
-                                    Retry
+                                    {retryingEmailId === em.id
+                                      ? "Retrying..."
+                                      : "Retry"}
                                   </button>
                                 )}
                             </td>

@@ -40,6 +40,7 @@ const HIDE_MOBILE_SEARCH_PREFIXES = [
   "/login",
   "/register",
   "/forgot-password",
+  "/reset-password",
   "/search",
 ];
 

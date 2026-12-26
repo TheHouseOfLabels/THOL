@@ -37,7 +37,8 @@ const LIVE_SHIPMENT_STATES: ManualShipmentStatus[] = [
 
 export function ShippingView() {
   const { pushToast } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const { actor, hasPermission, refreshSession, onSignedOut } =
+    useStaffBackendSession();
 
   const isLiveMode = Boolean(actor);
   const canView = isLiveMode ? hasPermission("shipping", "view") : true;
@@ -48,7 +49,11 @@ export function ShippingView() {
   const [liveOrders, setLiveOrders] = useState<OrderAdminDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [liveFilter, setLiveFilter] = useState<"all" | ManualShipmentStatus>("all");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [activeLive, setActiveLive] = useState<ShipmentAdminDto | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -65,14 +70,23 @@ export function ShippingView() {
   const [formInternalNotes, setFormInternalNotes] = useState("");
   const [mutating, setMutating] = useState(false);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   const loadLiveShipments = useCallback(async () => {
     if (!isLiveMode || !hasPermission("shipping", "view")) return;
     setLoading(true);
     try {
       const [shpRes, ordRes] = await Promise.all([
         fetchAdminShipmentsApi({
-          q: search.trim() || undefined,
+          q: debouncedSearch || undefined,
           status: liveFilter === "all" ? undefined : liveFilter,
+          page,
           limit: 50,
         }),
         hasPermission("orders", "view")
@@ -80,6 +94,8 @@ export function ShippingView() {
           : Promise.resolve(null),
       ]);
       setLiveShipments(shpRes.data);
+      setTotalPages(Math.max(1, shpRes.meta.totalPages));
+      setTotal(shpRes.meta.total);
       if (ordRes) {
         const eligible = ordRes.data.filter(
           (o) =>
@@ -98,7 +114,7 @@ export function ShippingView() {
     } finally {
       setLoading(false);
     }
-  }, [hasPermission, isLiveMode, liveFilter, pushToast, search]);
+  }, [debouncedSearch, hasPermission, isLiveMode, liveFilter, page, pushToast]);
 
   useEffect(() => {
     if (!isLiveMode) return;
@@ -118,7 +134,7 @@ export function ShippingView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Manual Shipping & Courier Tracking" />
       </div>
@@ -201,13 +217,23 @@ export function ShippingView() {
         );
         return;
       }
+      const rawEstDate = activeLive.estimatedDeliveryDate?.trim() ?? "";
+      const validatedEstDate = rawEstDate ? safeYyyyMmDd(rawEstDate) : null;
+      if (rawEstDate && !validatedEstDate) {
+        pushToast(
+          "Invalid Estimated Delivery Date",
+          "Enter a valid calendar date in YYYY-MM-DD format.",
+          "danger",
+        );
+        return;
+      }
       setMutating(true);
       try {
         const updated = await updateAdminShipmentApi(activeLive.id, {
           courierCompanyName: activeLive.courierCompanyName,
           trackingNumber: activeLive.trackingNumber,
           trackingUrl: safeUrl,
-          estimatedDeliveryDate: activeLive.estimatedDeliveryDate,
+          estimatedDeliveryDate: validatedEstDate,
           internalNotes: activeLive.internalNotes,
           notifyCustomer: true,
         });
@@ -258,7 +284,7 @@ export function ShippingView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
 
         <PageHeader
@@ -278,7 +304,13 @@ export function ShippingView() {
           }
         />
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="space-y-2">
+          <p className="text-[11px] text-ink-muted">
+            {liveFilter !== "all" || debouncedSearch || totalPages > 1
+              ? `Filtered / page view: KPI cards reflect ${liveShipments.length} shipment(s) on page ${page} of ${totalPages} (${total} matching).`
+              : `Showing KPI summary across ${liveShipments.length} shipment(s).`}
+          </p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <KpiCard
             label="Not Dispatched / Ready"
             value={String(
@@ -320,26 +352,33 @@ export function ShippingView() {
             )}
             tone="danger"
           />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
-              onClick={() => setLiveFilter("all")}
+              onClick={() => {
+                setLiveFilter("all");
+                setPage(1);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                 liveFilter === "all"
                   ? "bg-obsidian text-white"
                   : "border border-hairline bg-surface text-ink-secondary"
               }`}
             >
-              All ({liveShipments.length})
+              All ({liveFilter === "all" ? total : liveShipments.length})
             </button>
             {LIVE_SHIPMENT_STATES.map((st) => (
               <button
                 key={st}
                 type="button"
-                onClick={() => setLiveFilter(st)}
+                onClick={() => {
+                  setLiveFilter(st);
+                  setPage(1);
+                }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                   liveFilter === st
                     ? "bg-obsidian text-white"
@@ -448,6 +487,33 @@ export function ShippingView() {
               </tbody>
             </table>
           </div>
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-subtle px-4 py-2.5 text-xs text-ink-secondary">
+              <span>
+                Page <strong className="text-ink">{page}</strong> of{" "}
+                <strong className="text-ink">{totalPages}</strong> · {total}{" "}
+                shipment(s)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="rounded border border-hairline bg-surface px-3 py-1 disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="rounded border border-hairline bg-surface px-3 py-1 disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {activeLive && (
@@ -468,6 +534,7 @@ export function ShippingView() {
                 </div>
                 <button
                   type="button"
+                  aria-label="Close"
                   onClick={() => setActiveLive(null)}
                   className="rounded p-1 hover:bg-subtle"
                 >
@@ -644,6 +711,7 @@ export function ShippingView() {
                 <h2 className="text-sm font-semibold">Record Manual Shipment</h2>
                 <button
                   type="button"
+                  aria-label="Close"
                   onClick={() => setCreateOpen(false)}
                   className="rounded p-1 hover:bg-subtle"
                 >
@@ -754,7 +822,7 @@ export function ShippingView() {
                 <button
                   type="submit"
                   disabled={mutating}
-                  className="rounded-lg bg-obsidian px-4 py-1.5 font-semibold text-white"
+                  className="rounded-lg bg-obsidian px-4 py-1.5 font-semibold text-white disabled:opacity-50"
                 >
                   {mutating ? "Saving..." : "Save Manual Shipment"}
                 </button>
@@ -771,7 +839,7 @@ export function ShippingView() {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
       <PageHeader
         title="Manual Shipping & Courier Tracking"

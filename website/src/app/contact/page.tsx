@@ -68,8 +68,8 @@ export default function ContactPage() {
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         {/* Store & Direct Channels */}
         <div id="showroom" className="min-w-0 space-y-4">
-          <div className="rounded-2xl border border-hairline bg-surface p-6 space-y-4">
-            <h2 className="font-display text-2xl text-ink">Amritsar Flagship Showroom</h2>
+          <div className="rounded-lg border border-hairline bg-surface p-6 space-y-4">
+            <h2 className="font-sans text-xl font-semibold tracking-tight text-ink">Amritsar Flagship Showroom</h2>
 
             <div className="flex items-start gap-3 text-sm">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
@@ -139,22 +139,22 @@ export default function ContactPage() {
         </div>
 
         {/* Concierge Message Form */}
-        <div className="min-w-0 rounded-2xl border border-hairline bg-surface p-5 sm:p-6">
-          <h2 className="font-display text-2xl text-ink">Send an Enquiry</h2>
+        <div className="min-w-0 rounded-lg border border-hairline bg-surface p-5 sm:p-6">
+          <h2 className="font-sans text-xl font-semibold tracking-tight text-ink">Send an Enquiry</h2>
           <p className="mt-1 text-xs text-ink-secondary">
             Messages route directly to our Amritsar client concierge inbox; staff replies arrive via Email.
           </p>
 
           {error && (
-            <div role="alert" className="mt-4 rounded-xl bg-garnet/10 px-4 py-2.5 text-xs text-garnet">
+            <div role="alert" className="mt-4 rounded-lg bg-garnet/10 px-4 py-2.5 text-xs text-garnet">
               {error}
             </div>
           )}
 
           {sentCode ? (
-            <div className="mt-6 rounded-2xl border border-emerald/30 bg-emerald/10 p-6 text-center">
+            <div className="mt-6 rounded-lg border border-emerald/30 bg-emerald/10 p-6 text-center">
               <CheckCircle2 className="mx-auto h-8 w-8 text-emerald" />
-              <p className="mt-2 font-display text-2xl text-ink">
+              <p className="mt-2 font-sans text-xl font-semibold tracking-tight text-ink">
                 Enquiry Logged ({sentCode})
               </p>
               <p className="mt-1 text-xs text-ink-secondary">
@@ -166,7 +166,7 @@ export default function ContactPage() {
                   setSentCode(null);
                   setMessage("");
                 }}
-                className="mt-4 rounded-md bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas"
+                className="mt-4 rounded-md bg-obsidian px-5 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
               >
                 Send Another Note
               </button>
@@ -184,7 +184,7 @@ export default function ContactPage() {
                     touchedRef.current.add("name");
                     setName(e.target.value);
                   }}
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                  className="mt-1 min-h-[44px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 />
               </div>
 
@@ -200,7 +200,7 @@ export default function ContactPage() {
                       touchedRef.current.add("email");
                       setEmail(e.target.value);
                     }}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                   />
                 </div>
                 <div>
@@ -211,7 +211,7 @@ export default function ContactPage() {
                     value={orderRef}
                     onChange={(e) => setOrderRef(e.target.value)}
                     placeholder="THOL-2026-..."
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base uppercase text-ink sm:text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base uppercase text-ink sm:text-sm"
                   />
                 </div>
               </div>
@@ -222,7 +222,7 @@ export default function ContactPage() {
                   id="c-topic"
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
+                  className="mt-1 min-h-[44px] w-full rounded-md border border-hairline bg-canvas px-3.5 text-base text-ink sm:text-sm"
                 >
                   <option>Styling &amp; Custom Tailoring</option>
                   <option>Bridal Appointment (Amritsar / Virtual)</option>
@@ -239,7 +239,7 @@ export default function ContactPage() {
                   required
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-hairline bg-canvas p-3.5 text-base text-ink sm:text-sm"
+                  className="mt-1 w-full rounded-md border border-hairline bg-canvas p-3.5 text-base text-ink sm:text-sm"
                 />
               </div>
 

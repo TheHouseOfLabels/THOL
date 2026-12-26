@@ -69,6 +69,7 @@ export function ProductsView() {
 
   const [tab, setTab] = useState<FilterTab>("all");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [catFilter, setCatFilter] = useState("all");
   const [colFilter, setColFilter] = useState("all");
   const [priceBand, setPriceBand] = useState("all");
@@ -79,11 +80,24 @@ export function ProductsView() {
   const [page, setPage] = useState(1);
 
   const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewProd, setPreviewProd] = useState<ProductAdminDto | null>(null);
   const [deleteTargetIds, setDeleteTargetIds] = useState<string[] | null>(null);
+  const [archiveTargetProd, setArchiveTargetProd] =
+    useState<ProductAdminDto | null>(null);
 
   const pageSize = 12;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const next = search.trim();
+      setDebouncedSearch(next);
+      setPage(1);
+      setSelectedIds([]);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const loadCatalogData = useCallback(async () => {
     if (!actor) return;
@@ -105,7 +119,7 @@ export function ProductsView() {
 
       const [prodRes, catsRes, colsRes] = await Promise.all([
         fetchAdminProductsApi({
-          q: search.trim() || undefined,
+          q: debouncedSearch || undefined,
           status: tab === "all" ? undefined : tab,
           category: catFilter === "all" ? undefined : catFilter,
           collection: colFilter === "all" ? undefined : colFilter,
@@ -133,7 +147,7 @@ export function ProductsView() {
     } finally {
       setLoading(false);
     }
-  }, [actor, tab, search, catFilter, colFilter, priceBand, sortBy, page]);
+  }, [actor, tab, debouncedSearch, catFilter, colFilter, priceBand, sortBy, page]);
 
   useEffect(() => {
     if (!checkingSession && actor) {
@@ -146,6 +160,8 @@ export function ProductsView() {
   }, [checkingSession, actor, loadCatalogData]);
 
   const handleBulkStatus = async (ids: string[], status: ProductStatus) => {
+    if (busy) return;
+    setBusy(true);
     try {
       if (ids.length === 1) {
         const id = ids[0]!;
@@ -164,10 +180,14 @@ export function ProductsView() {
         err instanceof Error ? err.message : "Permission or server error",
         "danger",
       );
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleDuplicate = async (id: string) => {
+    if (busy) return;
+    setBusy(true);
     try {
       const copy = await duplicateAdminProductApi(id);
       pushToast("Duplicated as draft", copy.name, "success");
@@ -178,10 +198,14 @@ export function ProductsView() {
         err instanceof Error ? err.message : "Unable to duplicate product",
         "danger",
       );
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleDelete = async (ids: string[]) => {
+    if (busy) return;
+    setBusy(true);
     try {
       await Promise.all(ids.map((id) => deleteAdminProductApi(id)));
       pushToast("Archived and deleted product(s)", `${ids.length} item(s)`, "warning");
@@ -193,6 +217,8 @@ export function ProductsView() {
         err instanceof Error ? err.message : "Unable to remove product",
         "danger",
       );
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -257,15 +283,17 @@ export function ProductsView() {
         subtitle={`${total} database catalog pieces connected live via /api/v1/admin/products.`}
         actions={
           <>
-            <button
-              type="button"
-              onClick={handleExport}
-              disabled={products.length === 0}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle disabled:opacity-50"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export Catalog
-            </button>
+            {hasPermission("products", "export") && (
+              <button
+                type="button"
+                onClick={handleExport}
+                disabled={products.length === 0}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export Catalog
+              </button>
+            )}
             {hasPermission("products", "create") && (
               <Link
                 href="/products/new"
@@ -320,6 +348,7 @@ export function ProductsView() {
             onClick={() => {
               setTab(t.id);
               setPage(1);
+              setSelectedIds([]);
             }}
             className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
               tab === t.id
@@ -355,6 +384,7 @@ export function ProductsView() {
           onChange={(e) => {
             setCatFilter(e.target.value);
             setPage(1);
+            setSelectedIds([]);
           }}
           className="h-9 w-full min-w-0 rounded-lg border border-hairline bg-surface px-2.5 text-xs text-ink"
         >
@@ -372,6 +402,7 @@ export function ProductsView() {
           onChange={(e) => {
             setColFilter(e.target.value);
             setPage(1);
+            setSelectedIds([]);
           }}
           className="h-9 w-full min-w-0 rounded-lg border border-hairline bg-surface px-2.5 text-xs text-ink"
         >
@@ -389,6 +420,7 @@ export function ProductsView() {
           onChange={(e) => {
             setPriceBand(e.target.value);
             setPage(1);
+            setSelectedIds([]);
           }}
           className="h-9 w-full min-w-0 rounded-lg border border-hairline bg-surface px-2.5 text-xs text-ink"
         >
@@ -401,7 +433,10 @@ export function ProductsView() {
         <select
           aria-label="Sort products"
           value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+          onChange={(e) => {
+            setSortBy(e.target.value as typeof sortBy);
+            setSelectedIds([]);
+          }}
           className="h-9 w-full min-w-0 rounded-lg border border-hairline bg-surface px-2.5 text-xs text-ink"
         >
           <option value="updated">Sort: Updated</option>
@@ -422,22 +457,25 @@ export function ProductsView() {
               <>
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => void handleBulkStatus(selectedIds, "active")}
-                  className="rounded-md bg-obsidian px-2.5 py-1 font-medium text-white"
+                  className="rounded-md bg-obsidian px-2.5 py-1 font-medium text-white disabled:opacity-50"
                 >
                   Publish Selected
                 </button>
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => void handleBulkStatus(selectedIds, "draft")}
-                  className="rounded-md border border-hairline bg-surface px-2.5 py-1 font-medium text-ink"
+                  className="rounded-md border border-hairline bg-surface px-2.5 py-1 font-medium text-ink disabled:opacity-50"
                 >
                   Move to Draft
                 </button>
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => void handleBulkStatus(selectedIds, "archived")}
-                  className="rounded-md border border-hairline bg-surface px-2.5 py-1 font-medium text-ink"
+                  className="rounded-md border border-hairline bg-surface px-2.5 py-1 font-medium text-ink disabled:opacity-50"
                 >
                   Archive
                 </button>
@@ -446,8 +484,9 @@ export function ProductsView() {
             {hasPermission("products", "delete") && (
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => setDeleteTargetIds(selectedIds)}
-                className="rounded-md bg-garnet px-2.5 py-1 font-medium text-white"
+                className="rounded-md bg-garnet px-2.5 py-1 font-medium text-white disabled:opacity-50"
               >
                 Delete
               </button>
@@ -490,10 +529,12 @@ export function ProductsView() {
               onClick={() => {
                 setTab("all");
                 setSearch("");
+                setDebouncedSearch("");
                 setCatFilter("all");
                 setColFilter("all");
                 setPriceBand("all");
                 setPage(1);
+                setSelectedIds([]);
               }}
               className="rounded-lg bg-obsidian px-3.5 py-2 text-xs font-semibold text-white"
             >
@@ -623,10 +664,11 @@ export function ProductsView() {
                           {hasPermission("products", "create") && (
                             <button
                               type="button"
+                              disabled={busy}
                               onClick={() => void handleDuplicate(p.id)}
                               title="Duplicate product"
                               aria-label={`Duplicate ${p.name}`}
-                              className="rounded-md p-1.5 text-ink-secondary hover:bg-champagne hover:text-ink"
+                              className="rounded-md p-1.5 text-ink-secondary hover:bg-champagne hover:text-ink disabled:opacity-40"
                             >
                               <Copy className="h-3.5 w-3.5" />
                             </button>
@@ -634,21 +676,25 @@ export function ProductsView() {
                           {hasPermission("products", "publish") && (
                             <button
                               type="button"
-                              onClick={() =>
-                                void handleBulkStatus(
-                                  [p.id],
-                                  p.status === "archived" ? "active" : "archived",
-                                )
-                              }
+                              disabled={busy}
+                              onClick={() => {
+                                if (p.status === "archived") {
+                                  void handleBulkStatus([p.id], "active");
+                                } else {
+                                  setArchiveTargetProd(p);
+                                }
+                              }}
                               title={
                                 p.status === "archived"
                                   ? "Publish to storefront"
                                   : "Archive product"
                               }
                               aria-label={
-                                p.status === "archived" ? "Publish" : "Archive"
+                                p.status === "archived"
+                                  ? `Publish ${p.name}`
+                                  : `Archive ${p.name}`
                               }
-                              className="rounded-md p-1.5 text-ink-secondary hover:bg-champagne hover:text-ink"
+                              className="rounded-md p-1.5 text-ink-secondary hover:bg-champagne hover:text-ink disabled:opacity-40"
                             >
                               <Archive className="h-3.5 w-3.5" />
                             </button>
@@ -656,10 +702,11 @@ export function ProductsView() {
                           {hasPermission("products", "delete") && (
                             <button
                               type="button"
+                              disabled={busy}
                               onClick={() => setDeleteTargetIds([p.id])}
                               title="Delete product"
                               aria-label={`Delete ${p.name}`}
-                              className="rounded-md p-1.5 text-ink-secondary hover:bg-rose-50 hover:text-garnet"
+                              className="rounded-md p-1.5 text-ink-secondary hover:bg-rose-50 hover:text-garnet disabled:opacity-40"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -767,6 +814,22 @@ export function ProductsView() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(archiveTargetProd)}
+        title={`Archive "${archiveTargetProd?.name ?? ""}"?`}
+        description="This removes the product from the live storefront. You can republish it later from the Archived tab."
+        confirmLabel="Archive Product"
+        tone="warning"
+        onConfirm={() => {
+          const target = archiveTargetProd;
+          setArchiveTargetProd(null);
+          if (target) {
+            void handleBulkStatus([target.id], "archived");
+          }
+        }}
+        onCancel={() => setArchiveTargetProd(null)}
+      />
 
       <ConfirmDialog
         open={Boolean(deleteTargetIds)}

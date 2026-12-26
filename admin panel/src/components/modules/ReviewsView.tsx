@@ -26,7 +26,7 @@ import { RoleRestrictedNotice } from "@/components/ui/RoleRestrictedNotice";
 
 export function ReviewsView() {
   const { pushToast } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const { actor, hasPermission, onSignedOut, refreshSession } = useStaffBackendSession();
 
   const isLiveMode = Boolean(actor);
   const canView = isLiveMode ? hasPermission("reviews", "view") : true;
@@ -107,7 +107,7 @@ export function ReviewsView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Reviews Moderation" />
       </div>
@@ -119,7 +119,7 @@ export function ReviewsView() {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
 
       <PageHeader
@@ -324,7 +324,10 @@ export function ReviewsView() {
                       />
                       <button
                         type="button"
-                        disabled={busyReviewId === rev.id}
+                        disabled={
+                          busyReviewId === rev.id ||
+                          !(replyDrafts[rev.id] ?? "").trim()
+                        }
                         onClick={() => {
                           const text = replyDrafts[rev.id]?.trim();
                           if (!text) return;

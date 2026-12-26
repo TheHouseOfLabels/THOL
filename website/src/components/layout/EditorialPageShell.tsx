@@ -26,7 +26,7 @@ export function EditorialPageShell({
         <p className="text-xs font-medium text-gold">
           {eyebrow}
         </p>
-        <h1 className="mt-1.5 font-display text-[clamp(2rem,6vw,2.75rem)] leading-[1.12] font-normal text-ink">
+        <h1 className="mt-1.5 font-sans text-[clamp(1.75rem,5vw,2.5rem)] leading-[1.15] font-bold tracking-tight text-ink">
           {title}
         </h1>
         {subtitle && (

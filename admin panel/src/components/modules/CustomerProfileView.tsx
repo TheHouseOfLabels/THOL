@@ -32,7 +32,7 @@ import { RoleRestrictedNotice } from "@/components/ui/RoleRestrictedNotice";
 
 export function CustomerProfileView({ customerId }: { customerId: string }) {
   const { pushToast } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const { actor, hasPermission, onSignedOut, refreshSession } = useStaffBackendSession();
 
   const isLiveMode = Boolean(actor);
   const canView = isLiveMode ? hasPermission("customers", "view") : true;
@@ -83,7 +83,7 @@ export function CustomerProfileView({ customerId }: { customerId: string }) {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Customer Profile" />
       </div>
@@ -95,7 +95,7 @@ export function CustomerProfileView({ customerId }: { customerId: string }) {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
 
       {!isLiveMode ? (
@@ -458,12 +458,16 @@ export function CustomerProfileView({ customerId }: { customerId: string }) {
                   <p className="text-ink-muted">No support threads.</p>
                 ) : (
                   profile.supportConversations.map((t) => (
-                    <div key={t.id} className="py-1.5">
+                    <Link
+                      key={t.id}
+                      href="/support"
+                      className="block rounded-lg px-2 py-1.5 transition hover:bg-subtle"
+                    >
                       <p className="font-medium text-ink">
                         {t.conversationCode} — {t.subject}
                       </p>
                       <p className="text-[11px] text-ink-muted">{t.status}</p>
-                    </div>
+                    </Link>
                   ))
                 )}
               </div>

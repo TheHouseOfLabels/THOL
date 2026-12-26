@@ -85,10 +85,10 @@ export default async function FaqPage() {
       title="Frequently Asked Questions"
       subtitle="Verified guidance on sizing, raw silk & Chanderi craftsmanship, insured shipping, and returns."
     >
-      <section aria-label="Frequently asked questions" className="divide-y divide-hairline rounded-2xl border border-hairline bg-surface px-4 sm:px-6">
+      <section aria-label="Frequently asked questions" className="divide-y divide-hairline rounded-lg border border-hairline bg-surface px-4 sm:px-6">
         {faqItems.map((item) => (
           <details key={item.question} name="faq" className="group py-4 sm:py-5">
-            <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4 font-display text-xl leading-snug font-medium text-ink sm:text-2xl">
+            <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4 font-sans text-base leading-snug font-semibold tracking-tight text-ink sm:text-lg">
               <span>{item.question}</span>
               <span className="shrink-0 text-gold group-open:hidden">+</span>
               <span className="hidden shrink-0 text-gold group-open:inline">−</span>
@@ -98,16 +98,16 @@ export default async function FaqPage() {
         ))}
       </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-hairline bg-champagne/60 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-hairline bg-champagne/60 p-6">
         <div>
-          <p className="font-display text-2xl text-ink">Need bespoke measurement help?</p>
+          <p className="font-sans text-lg font-semibold tracking-tight text-ink">Need bespoke measurement help?</p>
           <p className="text-xs text-ink-secondary">
             Reach our Amritsar studio directly at {BRAND_INFO.email} or {BRAND_INFO.phoneDisplay}.
           </p>
         </div>
         <Link
           href="/contact"
-          className="rounded-full bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-canvas hover:bg-gold"
+          className="rounded-md bg-obsidian px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:bg-obsidian-soft"
         >
           Contact Concierge
         </Link>

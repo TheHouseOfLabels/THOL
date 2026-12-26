@@ -219,7 +219,7 @@ export function ProductCard({
               openQuickView(product);
             }}
             aria-label={`Quick shop ${product.name}`}
-            className="absolute bottom-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-md bg-canvas/95 text-ink shadow-sm after:absolute after:-inset-1 after:content-[''] md:hidden"
+            className="absolute bottom-2 right-2 z-10 flex h-9 w-9 items-center justify-center rounded-md bg-canvas/95 text-ink shadow-sm after:absolute after:-inset-1 after:content-[''] md:hidden"
           >
             <ShoppingBag className="h-3.5 w-3.5" />
           </button>

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
+import { Inter, Roboto } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/context/StoreContext";
 import { MarketProvider } from "@/context/MarketContext";
@@ -18,18 +18,17 @@ import { fetchStoreCmsAnnouncements } from "@/lib/store-phase45-api";
 import { absoluteUrl, getSiteUrl, OG_DEFAULT_IMAGE, safeJsonLd } from "@/lib/seo";
 import { BRAND_INFO } from "@/lib/tokens";
 
-const cormorant = Cormorant_Garamond({
+const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
-  variable: "--font-cormorant",
+  variable: "--font-inter",
   display: "swap",
 });
 
-const jakarta = Plus_Jakarta_Sans({
+const roboto = Roboto({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-jakarta",
+  weight: ["400", "500", "700"],
+  variable: "--font-roboto",
   display: "swap",
 });
 
@@ -173,7 +172,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   ]);
 
   return (
-    <html lang="en" className={`${cormorant.variable} ${jakarta.variable}`}>
+    <html lang="en" className={`${inter.variable} ${roboto.variable}`}>
       <body className="min-h-[100dvh] flex flex-col bg-canvas text-ink antialiased">
         <script
           type="application/ld+json"

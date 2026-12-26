@@ -44,7 +44,13 @@ const SAVED_REPLIES = [
 
 export function SupportInboxView() {
   const { pushToast } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const {
+    actor,
+    hasPermission,
+    refreshSession,
+    onSignedOut,
+    refreshOperationalCounts,
+  } = useStaffBackendSession();
 
   const isLiveMode = Boolean(actor);
   const canView = isLiveMode ? hasPermission("support", "view") : true;
@@ -61,18 +67,26 @@ export function SupportInboxView() {
   const [mutating, setMutating] = useState(false);
 
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [composerMode, setComposerMode] = useState<"reply" | "internal_note">(
     "reply",
   );
   const [notifyCustomerEmail, setNotifyCustomerEmail] = useState(true);
   const [draft, setDraft] = useState("");
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   const loadLiveThreads = useCallback(async () => {
     if (!isLiveMode || !hasPermission("support", "view")) return;
     setLoading(true);
     try {
       const res = await fetchAdminSupportConversationsApi({
-        q: search.trim() || undefined,
+        q: debouncedSearch || undefined,
         status:
           liveQueueFilter !== "all" && liveQueueFilter !== "mine"
             ? liveQueueFilter
@@ -91,7 +105,7 @@ export function SupportInboxView() {
     } finally {
       setLoading(false);
     }
-  }, [hasPermission, isLiveMode, liveQueueFilter, pushToast, search]);
+  }, [debouncedSearch, hasPermission, isLiveMode, liveQueueFilter, pushToast]);
 
   useEffect(() => {
     if (!isLiveMode) return;
@@ -111,7 +125,7 @@ export function SupportInboxView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Customer Support Shared Inbox" />
       </div>
@@ -129,8 +143,12 @@ export function SupportInboxView() {
         setLiveThreads((prev) =>
           prev.map((t) => (t.id === detail.id ? detail : t)),
         );
-      } catch {
-        // leave current summary
+      } catch (err) {
+        pushToast(
+          "Unable to load conversation",
+          err instanceof Error ? err.message : undefined,
+          "danger",
+        );
       }
     };
 
@@ -183,6 +201,7 @@ export function SupportInboxView() {
         setLiveThreads((prev) =>
           prev.map((t) => (t.id === updated.id ? updated : t)),
         );
+        void refreshOperationalCounts();
       } catch (err) {
         pushToast(
           "Status update failed",
@@ -222,7 +241,7 @@ export function SupportInboxView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
 
         <PageHeader
@@ -349,17 +368,40 @@ export function SupportInboxView() {
                           type="button"
                           disabled={mutating}
                           onClick={() => void handleAssignToSelf()}
-                          className="h-8 rounded-lg border border-hairline px-2.5 text-[11px] font-medium hover:bg-subtle"
+                          className="h-8 rounded-lg border border-hairline px-2.5 text-[11px] font-medium hover:bg-subtle disabled:opacity-50"
                         >
                           Assign to Me
                         </button>
                       )}
+                      <select
+                        aria-label="Conversation status"
+                        disabled={mutating}
+                        value={
+                          activeLiveThread.status === "open" ||
+                          activeLiveThread.status === "pending" ||
+                          activeLiveThread.status === "resolved" ||
+                          activeLiveThread.status === "archived"
+                            ? activeLiveThread.status
+                            : "open"
+                        }
+                        onChange={(e) =>
+                          void handleLiveStatusChange(
+                            e.target.value as SupportConversationStatus,
+                          )
+                        }
+                        className="h-8 rounded-lg border border-hairline bg-surface px-2 text-[11px] font-medium text-ink disabled:opacity-50"
+                      >
+                        <option value="open">Open</option>
+                        <option value="pending">Pending</option>
+                        <option value="resolved">Resolved</option>
+                        <option value="archived">Archived</option>
+                      </select>
                       {activeLiveThread.status === "resolved" ? (
                         <button
                           type="button"
                           disabled={mutating}
                           onClick={() => void handleLiveStatusChange("open")}
-                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-hairline px-2.5 text-[11px] font-medium"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-hairline px-2.5 text-[11px] font-medium disabled:opacity-50"
                         >
                           <RotateCcw className="h-3 w-3" /> Reopen
                         </button>
@@ -368,7 +410,7 @@ export function SupportInboxView() {
                           type="button"
                           disabled={mutating}
                           onClick={() => void handleLiveStatusChange("resolved")}
-                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-700 px-2.5 text-[11px] font-semibold text-white"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-700 px-2.5 text-[11px] font-semibold text-white disabled:opacity-50"
                         >
                           <CheckCircle2 className="h-3 w-3" /> Resolve
                         </button>
@@ -467,23 +509,36 @@ export function SupportInboxView() {
                       </div>
                     </div>
 
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
+                    <div className="flex items-end gap-2">
+                      <textarea
+                        rows={2}
+                        aria-label={
+                          composerMode === "reply"
+                            ? "Customer-visible concierge reply"
+                            : "Confidential internal staff note"
+                        }
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                            e.preventDefault();
+                            if (!mutating && draft.trim()) {
+                              void handleSendLiveMessage();
+                            }
+                          }
+                        }}
                         placeholder={
                           composerMode === "reply"
-                            ? "Write customer-visible concierge reply..."
-                            : "Write confidential internal staff note (never sent by email or shown to customer)..."
+                            ? "Write customer-visible concierge reply... (Ctrl/Cmd+Enter to send)"
+                            : "Write confidential internal staff note (never sent by email or shown to customer)... (Ctrl/Cmd+Enter to send)"
                         }
-                        className="h-9 flex-1 rounded-lg border border-hairline bg-surface px-3 text-xs"
+                        className="flex-1 resize-y rounded-lg border border-hairline bg-surface px-3 py-2 text-xs leading-relaxed"
                       />
                       <button
                         type="button"
                         disabled={mutating || !draft.trim()}
                         onClick={() => void handleSendLiveMessage()}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-obsidian px-3.5 text-xs font-semibold text-white disabled:opacity-50"
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-obsidian px-3.5 text-xs font-semibold text-white disabled:opacity-50"
                       >
                         <Send className="h-3.5 w-3.5" />
                         Send
@@ -539,7 +594,7 @@ export function SupportInboxView() {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
       <PageHeader
         title="Customer Support & Concierge Inbox"

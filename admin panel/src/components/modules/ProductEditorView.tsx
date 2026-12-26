@@ -202,6 +202,7 @@ export function ProductEditorView({ productId }: { productId?: string }) {
 
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [addingVariant, setAddingVariant] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [pendingDeleteMediaId, setPendingDeleteMediaId] = useState<string | null>(null);
@@ -462,9 +463,10 @@ export function ProductEditorView({ productId }: { productId?: string }) {
 
     const mimeType = file.type as AllowedMediaMimeType;
     if (!ALLOWED_MEDIA_MIME_TYPES.has(mimeType)) {
-      setValidationError(
-        "Unsupported file format. Allowed: JPG, PNG, WebP, AVIF, or MP4 video.",
-      );
+      const msg =
+        "Unsupported file format. Allowed: JPG, PNG, WebP, AVIF, or MP4 video.";
+      setValidationError(msg);
+      pushToast("Invalid Media File", msg, "danger");
       return;
     }
     const maxBytes =
@@ -472,9 +474,9 @@ export function ProductEditorView({ productId }: { productId?: string }) {
         ? MAX_VIDEO_UPLOAD_BYTES
         : MAX_IMAGE_UPLOAD_BYTES;
     if (file.size <= 0 || file.size > maxBytes) {
-      setValidationError(
-        `File exceeds maximum allowed size (${Math.round(maxBytes / (1024 * 1024))} MB).`,
-      );
+      const msg = `File exceeds maximum allowed size (${Math.round(maxBytes / (1024 * 1024))} MB).`;
+      setValidationError(msg);
+      pushToast("File Too Large", msg, "danger");
       return;
     }
 
@@ -509,11 +511,12 @@ export function ProductEditorView({ productId }: { productId?: string }) {
       );
       await loadEditorData();
     } catch (err) {
-      setValidationError(
+      const msg =
         err instanceof Error
           ? err.message
-          : "Media upload or verification failed",
-      );
+          : "Media upload or verification failed";
+      setValidationError(msg);
+      pushToast("Media Upload Failed", msg, "danger");
     } finally {
       setUploadingMedia(false);
     }
@@ -560,15 +563,20 @@ export function ProductEditorView({ productId }: { productId?: string }) {
     };
 
     if (productId) {
+      if (addingVariant) return;
+      setAddingVariant(true);
       try {
         await addAdminVariantApi(productId, variantPayload);
         pushToast("Added variant SKU", variantPayload.sku, "success");
         setNewVariant((prev) => ({ ...prev, sku: "" }));
         await loadEditorData();
       } catch (err) {
-        setValidationError(
-          err instanceof Error ? err.message : "Failed to add variant",
-        );
+        const msg =
+          err instanceof Error ? err.message : "Failed to add variant";
+        setValidationError(msg);
+        pushToast("Variant Add Failed", msg, "danger");
+      } finally {
+        setAddingVariant(false);
       }
     } else {
       setStagedVariants((prev) => [...prev, variantPayload]);
@@ -796,11 +804,12 @@ export function ProductEditorView({ productId }: { productId?: string }) {
                                 await setPrimaryMediaApi(m.id);
                                 await loadEditorData();
                               } catch (err) {
-                                setValidationError(
+                                const msg =
                                   err instanceof Error
                                     ? err.message
-                                    : "Could not promote primary image",
-                                );
+                                    : "Could not promote primary image";
+                                setValidationError(msg);
+                                pushToast("Media Update Failed", msg, "danger");
                               }
                             }}
                             className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 font-medium ${
@@ -937,11 +946,12 @@ export function ProductEditorView({ productId }: { productId?: string }) {
                                     });
                                     await loadEditorData();
                                   } catch (err) {
-                                    setValidationError(
+                                    const msg =
                                       err instanceof Error
                                         ? err.message
-                                        : "Variant status update failed",
-                                    );
+                                        : "Variant status update failed";
+                                    setValidationError(msg);
+                                    pushToast("Variant Update Failed", msg, "danger");
                                   }
                                 }}
                                 className="h-8 rounded border border-hairline bg-surface px-2 text-xs"
@@ -1049,10 +1059,12 @@ export function ProductEditorView({ productId }: { productId?: string }) {
                 />
                 <button
                   type="button"
+                  disabled={addingVariant}
                   onClick={() => void handleAddVariant()}
-                  className="inline-flex h-8 items-center justify-center gap-1 rounded bg-obsidian px-3 text-xs font-semibold text-white"
+                  className="inline-flex h-8 items-center justify-center gap-1 rounded bg-obsidian px-3 text-xs font-semibold text-white disabled:opacity-50"
                 >
-                  <Plus className="h-3 w-3" /> Add Variant
+                  <Plus className="h-3 w-3" />{" "}
+                  {addingVariant ? "Adding..." : "Add Variant"}
                 </button>
               </div>
             </section>
@@ -1522,9 +1534,10 @@ export function ProductEditorView({ productId }: { productId?: string }) {
               await loadEditorData();
             })
             .catch((err) => {
-              setValidationError(
-                err instanceof Error ? err.message : "Could not remove image",
-              );
+              const msg =
+                err instanceof Error ? err.message : "Could not remove image";
+              setValidationError(msg);
+              pushToast("Media Delete Failed", msg, "danger");
             })
             .finally(() => {
               setDeletingMedia(false);
@@ -1550,9 +1563,10 @@ export function ProductEditorView({ productId }: { productId?: string }) {
               await loadEditorData();
             })
             .catch((err) => {
-              setValidationError(
-                err instanceof Error ? err.message : "Variant delete failed",
-              );
+              const msg =
+                err instanceof Error ? err.message : "Variant delete failed";
+              setValidationError(msg);
+              pushToast("Variant Delete Failed", msg, "danger");
             })
             .finally(() => {
               setDeletingVariant(false);

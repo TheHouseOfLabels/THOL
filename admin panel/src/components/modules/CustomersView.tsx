@@ -25,10 +25,11 @@ import { RoleRestrictedNotice } from "@/components/ui/RoleRestrictedNotice";
 
 export function CustomersView() {
   const { pushToast } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const { actor, hasPermission, onSignedOut, refreshSession } = useStaffBackendSession();
 
   const isLiveMode = Boolean(actor);
   const canView = isLiveMode ? hasPermission("customers", "view") : true;
+  const canExport = isLiveMode && hasPermission("customers", "export");
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -90,7 +91,7 @@ export function CustomersView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Customer Directory" />
       </div>
@@ -102,7 +103,7 @@ export function CustomersView() {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
 
       <PageHeader
@@ -120,50 +121,52 @@ export function CustomersView() {
                 <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
                 Refresh
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  exportCsv(
-                    "thol-customers.csv",
-                    [
-                      "Reference",
-                      "Name",
-                      "Email",
-                      "Orders",
-                      "Net Spend (By Currency / INR Base)",
-                      "Marketing Opt-In",
-                      "Suppressed",
-                      "Status",
-                    ],
-                    rows.map((c) => {
-                      const spendExport =
-                        c.lifetimeSpendByCurrency &&
-                        Object.keys(c.lifetimeSpendByCurrency).length > 0
-                          ? Object.entries(c.lifetimeSpendByCurrency)
-                              .map(
-                                ([code, minor]) =>
-                                  `${code} ${minorToMajor(minor, inferMinorUnit(code))}`,
-                              )
-                              .join(" | ")
-                          : String(minorToMajor(c.lifetimeSpendPaise, 2));
-                      return [
-                        c.reference,
-                        c.fullName,
-                        c.email,
-                        c.totalOrdersCount,
-                        spendExport,
-                        c.marketingEmailOptIn ? "Yes" : "No",
-                        c.emailSuppressed ? "Yes" : "No",
-                        c.status,
-                      ];
-                    }),
-                  );
-                  pushToast("Customers CSV exported", undefined, "success");
-                }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle"
-              >
-                <Download className="h-3.5 w-3.5" /> Export CSV
-              </button>
+              {canExport && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportCsv(
+                      "thol-customers.csv",
+                      [
+                        "Reference",
+                        "Name",
+                        "Email",
+                        "Orders",
+                        "Net Spend (By Currency / INR Base)",
+                        "Marketing Opt-In",
+                        "Suppressed",
+                        "Status",
+                      ],
+                      rows.map((c) => {
+                        const spendExport =
+                          c.lifetimeSpendByCurrency &&
+                          Object.keys(c.lifetimeSpendByCurrency).length > 0
+                            ? Object.entries(c.lifetimeSpendByCurrency)
+                                .map(
+                                  ([code, minor]) =>
+                                    `${code} ${minorToMajor(minor, inferMinorUnit(code))}`,
+                                )
+                                .join(" | ")
+                            : String(minorToMajor(c.lifetimeSpendPaise, 2));
+                        return [
+                          c.reference,
+                          c.fullName,
+                          c.email,
+                          c.totalOrdersCount,
+                          spendExport,
+                          c.marketingEmailOptIn ? "Yes" : "No",
+                          c.emailSuppressed ? "Yes" : "No",
+                          c.status,
+                        ];
+                      }),
+                    );
+                    pushToast("Customers CSV exported", undefined, "success");
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle"
+                >
+                  <Download className="h-3.5 w-3.5" /> Export CSV
+                </button>
+              )}
             </>
           )
         }

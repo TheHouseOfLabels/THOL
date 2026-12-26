@@ -79,8 +79,14 @@ interface ThresholdModalTarget {
 
 export function InventoryView() {
   const { pushToast } = useAdmin();
-  const { actor, checkingSession, hasPermission, onAuthenticated, onSignedOut } =
-    useStaffBackendSession();
+  const {
+    actor,
+    checkingSession,
+    hasPermission,
+    onAuthenticated,
+    onSignedOut,
+    refreshOperationalCounts,
+  } = useStaffBackendSession();
 
   const [tab, setTab] = useState<"stock" | "history" | "alerts">("stock");
   const [activeAlertsCount, setActiveAlertsCount] = useState(0);
@@ -112,6 +118,7 @@ export function InventoryView() {
   const [movementsTotal, setMovementsTotal] = useState(0);
 
   const [globalLowThreshold, setGlobalLowThreshold] = useState(3);
+  const [globalLowThresholdInput, setGlobalLowThresholdInput] = useState("3");
   const [savedLowThreshold, setSavedLowThreshold] = useState(3);
   const [revealLowPublicly, setRevealLowPublicly] = useState(false);
 
@@ -164,8 +171,10 @@ export function InventoryView() {
 
   useEffect(() => {
     const t = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
+      const next = search.trim();
+      setDebouncedSearch(next);
       setPage(1);
+      setSelectedIds([]);
     }, 250);
     return () => window.clearTimeout(t);
   }, [search]);
@@ -200,6 +209,7 @@ export function InventoryView() {
       setMovementsTotal(movRes.meta.total);
       if (settingsRes) {
         setGlobalLowThreshold(settingsRes.lowStockThreshold);
+        setGlobalLowThresholdInput(String(settingsRes.lowStockThreshold));
         setSavedLowThreshold(settingsRes.lowStockThreshold);
         setRevealLowPublicly(settingsRes.revealLowStockPublicly);
       }
@@ -227,6 +237,7 @@ export function InventoryView() {
 
   const canView = actor ? hasPermission("inventory", "view") : false;
   const canEdit = actor ? hasPermission("inventory", "edit") : false;
+  const canExport = actor ? hasPermission("inventory", "export") : false;
   const canEditSettings = actor ? hasPermission("settings", "edit") : false;
 
   if (actor && !canView) {
@@ -261,6 +272,7 @@ export function InventoryView() {
         "success",
       );
       await loadInventoryData();
+      void refreshOperationalCounts();
     } catch (err) {
       pushToast(
         "Stock adjustment rejected",
@@ -291,6 +303,7 @@ export function InventoryView() {
       pushToast("Inventory adjustment recorded", adjustModal.sku, "success");
       setAdjustModal(null);
       await loadInventoryData();
+      void refreshOperationalCounts();
     } catch (err) {
       pushToast(
         "Adjustment blocked",
@@ -328,6 +341,7 @@ export function InventoryView() {
       );
       setVerifyModal(null);
       await loadInventoryData();
+      void refreshOperationalCounts();
     } catch (err) {
       pushToast(
         "Verification failed",
@@ -355,6 +369,7 @@ export function InventoryView() {
       );
       setSelectedIds([]);
       await loadInventoryData();
+      void refreshOperationalCounts();
     } catch (err) {
       pushToast(
         "Batch verification failed",
@@ -392,6 +407,7 @@ export function InventoryView() {
       setBulkModalOpen(false);
       setSelectedIds([]);
       await loadInventoryData();
+      void refreshOperationalCounts();
     } catch (err) {
       pushToast(
         "Bulk adjustment rolled back",
@@ -444,6 +460,7 @@ export function InventoryView() {
           "success",
         );
         await loadInventoryData();
+        void refreshOperationalCounts();
       }
     } catch (err) {
       const detailsReport = (
@@ -513,6 +530,7 @@ export function InventoryView() {
         revealLowStockPublicly: nextReveal,
       });
       setGlobalLowThreshold(safeThresh);
+      setGlobalLowThresholdInput(String(safeThresh));
       setSavedLowThreshold(safeThresh);
       setRevealLowPublicly(nextReveal);
       pushToast("Global inventory display policy saved", undefined, "success");
@@ -590,16 +608,26 @@ export function InventoryView() {
                     type="number"
                     min={0}
                     max={500}
-                    value={globalLowThreshold}
-                    onChange={(e) =>
-                      setGlobalLowThreshold(Number(e.target.value))
-                    }
+                    value={globalLowThresholdInput}
+                    onChange={(e) => setGlobalLowThresholdInput(e.target.value)}
                     onBlur={() => {
-                      if (globalLowThreshold === savedLowThreshold) return;
-                      void handleSaveGlobalSettings(
-                        globalLowThreshold,
-                        revealLowPublicly,
-                      );
+                      const trimmed = globalLowThresholdInput.trim();
+                      if (trimmed === "") {
+                        setGlobalLowThresholdInput(String(savedLowThreshold));
+                        return;
+                      }
+                      const parsed = parseStrictInt(trimmed);
+                      if (parsed === null || parsed < 0 || parsed > 500) {
+                        setGlobalLowThresholdInput(String(savedLowThreshold));
+                        pushToast(
+                          "Global alert threshold must be an integer between 0 and 500.",
+                          undefined,
+                          "danger",
+                        );
+                        return;
+                      }
+                      if (parsed === savedLowThreshold) return;
+                      void handleSaveGlobalSettings(parsed, revealLowPublicly);
                     }}
                     disabled={!canEditSettings}
                     className="w-12 rounded border border-hairline bg-subtle px-1.5 py-0.5 text-center font-semibold tabular-nums"
@@ -622,14 +650,16 @@ export function InventoryView() {
               </>
             )}
 
-            <button
-              type="button"
-              onClick={handleExport}
-              disabled={rows.length === 0}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle disabled:opacity-50"
-            >
-              <Download className="h-3.5 w-3.5" /> Export Stock CSV
-            </button>
+            {canExport && (
+              <button
+                type="button"
+                onClick={handleExport}
+                disabled={rows.length === 0}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" /> Export Stock CSV
+              </button>
+            )}
           </>
         }
       />
@@ -778,6 +808,7 @@ export function InventoryView() {
               onChange={(e) => {
                 setStatusFilter(e.target.value as AdminInventoryFilter);
                 setPage(1);
+                setSelectedIds([]);
               }}
               className="h-9 rounded-lg border border-hairline bg-surface px-3 text-xs"
             >
@@ -1064,7 +1095,10 @@ export function InventoryView() {
                   <button
                     type="button"
                     disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    onClick={() => {
+                      setPage((p) => Math.max(1, p - 1));
+                      setSelectedIds([]);
+                    }}
                     className="rounded border border-hairline bg-surface px-3 py-1 disabled:opacity-50"
                   >
                     Previous
@@ -1072,7 +1106,10 @@ export function InventoryView() {
                   <button
                     type="button"
                     disabled={page >= totalPages}
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    onClick={() => {
+                      setPage((p) => Math.min(totalPages, p + 1));
+                      setSelectedIds([]);
+                    }}
                     className="rounded border border-hairline bg-surface px-3 py-1 disabled:opacity-50"
                   >
                     Next
@@ -1167,6 +1204,7 @@ export function InventoryView() {
               </h2>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={() => setAdjustModal(null)}
                 className="rounded p-1 hover:bg-subtle"
               >
@@ -1261,6 +1299,7 @@ export function InventoryView() {
               </h2>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={() => setVerifyModal(null)}
                 className="rounded p-1 hover:bg-subtle"
               >
@@ -1335,6 +1374,7 @@ export function InventoryView() {
               </h2>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={() => setBulkModalOpen(false)}
                 className="rounded p-1 hover:bg-subtle"
               >
@@ -1392,7 +1432,7 @@ export function InventoryView() {
               <button
                 type="submit"
                 disabled={saving || bulkDelta === 0}
-                className="rounded-lg bg-obsidian px-4 py-1.5 text-xs font-semibold text-white"
+                className="rounded-lg bg-obsidian px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
               >
                 {saving ? "Applying..." : "Commit Atomic Batch"}
               </button>
@@ -1415,6 +1455,7 @@ export function InventoryView() {
               </h2>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={() => setImportModalOpen(false)}
                 className="rounded p-1 hover:bg-subtle"
               >
@@ -1463,9 +1504,16 @@ export function InventoryView() {
             <div className="mt-5 flex justify-end gap-2 border-t border-hairline pt-4">
               <button
                 type="button"
+                onClick={() => setImportModalOpen(false)}
+                className="rounded-lg border border-hairline px-3 py-1.5 text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
                 disabled={saving}
                 onClick={() => void handleOpeningImport(true)}
-                className="rounded-lg border border-hairline px-3 py-1.5 text-xs font-medium"
+                className="rounded-lg border border-hairline px-3 py-1.5 text-xs font-medium disabled:opacity-50"
               >
                 Validate Dry Run
               </button>
@@ -1499,6 +1547,7 @@ export function InventoryView() {
               </h2>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={() => setThresholdModal(null)}
                 className="rounded p-1 hover:bg-subtle"
               >
@@ -1551,7 +1600,7 @@ export function InventoryView() {
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-obsidian px-4 py-1.5 text-xs font-semibold text-white"
+                className="rounded-lg bg-obsidian px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
               >
                 Save Rules
               </button>

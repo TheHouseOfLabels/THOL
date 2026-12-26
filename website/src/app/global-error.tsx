@@ -16,9 +16,9 @@ export default function GlobalError({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "#FAF7F2",
-          color: "#161412",
-          fontFamily: "system-ui, -apple-system, sans-serif",
+          backgroundColor: "#FFFFFF",
+          color: "#141210",
+          fontFamily: '"Inter", "Roboto", system-ui, sans-serif',
           padding: "24px",
         }}
       >
@@ -27,8 +27,8 @@ export default function GlobalError({
             maxWidth: "480px",
             width: "100%",
             textAlign: "center",
-            border: "1px solid #E5DDD2",
-            borderRadius: "20px",
+            border: "1px solid #E6E2DC",
+            borderRadius: "12px",
             backgroundColor: "#FFFFFF",
             padding: "40px 28px",
           }}
@@ -38,9 +38,9 @@ export default function GlobalError({
               margin: 0,
               fontSize: "11px",
               fontWeight: 600,
-              letterSpacing: "0.24em",
+              letterSpacing: "0.06em",
               textTransform: "uppercase",
-              color: "#B68B46",
+              color: "#7A561E",
             }}
           >
             The House Of Labels
@@ -49,8 +49,9 @@ export default function GlobalError({
             style={{
               marginTop: "10px",
               marginBottom: "12px",
-              fontSize: "30px",
-              fontWeight: 400,
+              fontSize: "28px",
+              fontWeight: 700,
+              letterSpacing: "-0.02em",
             }}
           >
             Unable to Display Page
@@ -60,7 +61,7 @@ export default function GlobalError({
               margin: 0,
               fontSize: "14px",
               lineHeight: 1.6,
-              color: "#575049",
+              color: "#504941",
             }}
           >
             A temporary application error occurred. Please reload this page or
@@ -71,7 +72,7 @@ export default function GlobalError({
               style={{
                 marginTop: "10px",
                 fontSize: "11px",
-                color: "#787067",
+                color: "#665E55",
                 fontFamily: "monospace",
               }}
             >
@@ -84,14 +85,14 @@ export default function GlobalError({
               onClick={reset}
               style={{
                 cursor: "pointer",
-                borderRadius: "9999px",
+                borderRadius: "8px",
                 border: "none",
-                backgroundColor: "#12100E",
-                color: "#FAF7F2",
+                backgroundColor: "#141210",
+                color: "#FFFFFF",
                 padding: "12px 28px",
                 fontSize: "12px",
                 fontWeight: 600,
-                letterSpacing: "0.14em",
+                letterSpacing: "0.06em",
                 textTransform: "uppercase",
               }}
             >

@@ -65,7 +65,7 @@ const PRESET_DAYS: Record<DatePreset, { label: string; days: number }> = {
 
 export function DashboardView() {
   const { pushToast } = useAdmin();
-  const { actor, hasPermission, refreshSession } = useStaffBackendSession();
+  const { actor, hasPermission, onSignedOut, refreshSession } = useStaffBackendSession();
 
   const isLiveMode = Boolean(actor);
   const canView = isLiveMode ? hasPermission("dashboard", "view") : true;
@@ -204,7 +204,7 @@ export function DashboardView() {
         <StaffApiSessionBanner
           actor={actor}
           onAuthenticated={() => void refreshSession()}
-          onSignedOut={() => void refreshSession()}
+          onSignedOut={onSignedOut}
         />
         <RoleRestrictedNotice moduleName="Executive Overview Dashboard" />
       </div>
@@ -216,7 +216,7 @@ export function DashboardView() {
       <StaffApiSessionBanner
         actor={actor}
         onAuthenticated={() => void refreshSession()}
-        onSignedOut={() => void refreshSession()}
+        onSignedOut={onSignedOut}
       />
 
       {/* Dashboard Header */}

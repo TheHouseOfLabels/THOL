@@ -11,6 +11,7 @@ import type {
 } from "@thol/contracts";
 import {
   AlertCircle,
+  Archive,
   ArrowDown,
   ArrowUp,
   Edit3,
@@ -26,6 +27,7 @@ import {
 import { useAdmin } from "@/context/AdminContext";
 import { useStaffBackendSession } from "@/hooks/useStaffBackendSession";
 import {
+  archiveAdminCollectionApi,
   assignAdminCollectionProductsApi,
   createAdminCategoryApi,
   createAdminCollectionApi,
@@ -91,6 +93,7 @@ export function CategoriesCollectionsView() {
 
   const canEdit = actor ? hasPermission("categories", "edit") : false;
   const canCreate = actor ? hasPermission("categories", "create") : false;
+  const canPublish = actor ? hasPermission("categories", "publish") : false;
 
   const [tab, setTab] = useState<"categories" | "collections">("categories");
   const [editingCat, setEditingCat] = useState<EditableCategoryForm | null>(
@@ -101,6 +104,8 @@ export function CategoriesCollectionsView() {
   );
   const [previewCol, setPreviewCol] = useState<CollectionDto | null>(null);
   const [deleteCatId, setDeleteCatId] = useState<string | null>(null);
+  const [archiveColTarget, setArchiveColTarget] =
+    useState<CollectionDto | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!actor) return;
@@ -573,29 +578,42 @@ export function CategoriesCollectionsView() {
                 >
                   Preview Collection
                 </button>
-                {canEdit && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setEditingCol({
-                        id: col.id,
-                        name: col.name,
-                        slug: col.slug,
-                        description: col.description ?? "",
-                        bannerImageUrl: col.bannerImageUrl ?? "",
-                        thumbnailUrl: col.thumbnailUrl ?? "",
-                        selectionMode: col.selectionMode,
-                        isFeatured: col.isFeatured,
-                        isPublished: col.isPublished,
-                        displayOrder: col.displayOrder,
-                        productIds: col.productIds ?? [],
-                      })
-                    }
-                    className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2.5 py-1 font-medium text-ink hover:bg-champagne"
-                  >
-                    <Edit3 className="h-3 w-3" /> Edit Builder
-                  </button>
-                )}
+                <div className="flex items-center gap-1.5">
+                  {canPublish && col.isPublished && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => setArchiveColTarget(col)}
+                      aria-label={`Archive ${col.name}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2.5 py-1 font-medium text-ink-secondary hover:bg-rose-50 hover:text-garnet disabled:opacity-50"
+                    >
+                      <Archive className="h-3 w-3" /> Archive
+                    </button>
+                  )}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingCol({
+                          id: col.id,
+                          name: col.name,
+                          slug: col.slug,
+                          description: col.description ?? "",
+                          bannerImageUrl: col.bannerImageUrl ?? "",
+                          thumbnailUrl: col.thumbnailUrl ?? "",
+                          selectionMode: col.selectionMode,
+                          isFeatured: col.isFeatured,
+                          isPublished: col.isPublished,
+                          displayOrder: col.displayOrder,
+                          productIds: col.productIds ?? [],
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2.5 py-1 font-medium text-ink hover:bg-champagne"
+                    >
+                      <Edit3 className="h-3 w-3" /> Edit Builder
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           ))}
@@ -616,6 +634,7 @@ export function CategoriesCollectionsView() {
               </h2>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={() => setEditingCat(null)}
                 className="rounded p-1 hover:bg-subtle"
               >
@@ -730,6 +749,7 @@ export function CategoriesCollectionsView() {
               </h2>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={() => setEditingCol(null)}
                 className="rounded p-1 hover:bg-subtle"
               >
@@ -903,6 +923,7 @@ export function CategoriesCollectionsView() {
               </span>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={() => setPreviewCol(null)}
                 className="rounded-full p-1 hover:bg-champagne"
               >
@@ -955,6 +976,35 @@ export function CategoriesCollectionsView() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(archiveColTarget)}
+        title={`Archive Collection "${archiveColTarget?.name ?? ""}"?`}
+        description="This unpublishes and archives the collection from the storefront while preserving its linked products and audit history."
+        confirmLabel="Archive Collection"
+        tone="warning"
+        onConfirm={async () => {
+          const target = archiveColTarget;
+          setArchiveColTarget(null);
+          if (!target || saving) return;
+          setSaving(true);
+          try {
+            await archiveAdminCollectionApi(target.id);
+            pushToast("Collection archived", target.name, "warning");
+            await loadAll();
+          } catch (err) {
+            const msg =
+              err instanceof Error
+                ? err.message
+                : "Failed to archive collection";
+            setErrorMsg(msg);
+            pushToast("Archive failed", msg, "danger");
+          } finally {
+            setSaving(false);
+          }
+        }}
+        onCancel={() => setArchiveColTarget(null)}
+      />
 
       <ConfirmDialog
         open={Boolean(deleteCatId)}
